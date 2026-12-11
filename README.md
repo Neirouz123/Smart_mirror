@@ -1,0 +1,1 @@
+docs: add SmartFit project overview
