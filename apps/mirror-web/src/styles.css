@@ -1,7 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
 
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Segoe UI", Arial, sans-serif;
   color: #f4f2ee;
   background: #111318;
   font-synthesis: none;
@@ -38,7 +38,7 @@ button, a { font: inherit; }
   gap: 11px;
   color: #f4f2ee;
   text-decoration: none;
-  font: 800 18px "Manrope", sans-serif;
+  font: 800 18px "Segoe UI", Arial, sans-serif;
   letter-spacing: -0.7px;
 }
 .brand-mark {
