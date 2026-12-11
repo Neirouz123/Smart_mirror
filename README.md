@@ -2,7 +2,7 @@
 
 SmartFit is a business-oriented smart fitting-room platform for clothing retailers. It combines a live camera experience, real-time AR garment overlays, RFID-assisted product identification, a touch-friendly catalog, and retailer operations.
 
-**Current stage:** planning and repository foundation.  
+**Current stage:** Sprint 0 implementation — React mirror shell and FastAPI health service scaffolded.  
 **Development constraints:** Windows 11, 8 GB RAM, integrated graphics, browser + local backend, free/open-source tools. Architecture is designed to evolve when sponsor-funded hardware and infrastructure become available.
 
 ## Customer journey
@@ -74,4 +74,4 @@ This is a target structure. Add directories when a sprint needs them; avoid prem
 - [Sprint 6](https://github.com/Neirouz123/Smart_mirror/issues/7)
 - [Sprint 7](https://github.com/Neirouz123/Smart_mirror/issues/8)
 
-See docs/ROADMAP.md for sprint milestones and acceptance criteria. The repository currently contains planning documentation; implementation follows sprint order.
+See docs/ROADMAP.md for sprint milestones and acceptance criteria. Sprint 0 now includes the initial runnable frontend and backend scaffolding. See [Local Development Guide](docs/DEVELOPMENT.md) for exact Windows commands.
