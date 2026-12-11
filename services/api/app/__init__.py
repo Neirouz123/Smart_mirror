@@ -1,0 +1,1 @@
+"""SmartFit API application package."""
