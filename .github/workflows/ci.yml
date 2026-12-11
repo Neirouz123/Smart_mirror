@@ -1,0 +1,48 @@
+name: SmartFit CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mirror-web/**"
+      - "services/api/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "apps/mirror-web/**"
+      - "services/api/**"
+      - ".github/workflows/ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mirror-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+
+  backend:
+    name: Backend tests and lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest
+      - run: ruff check .
