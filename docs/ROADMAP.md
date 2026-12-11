@@ -1,1 +1,68 @@
-docs: add sprint roadmap and delivery milestones
+# SmartFit Delivery Roadmap
+
+Sprint length is a planning assumption (roughly 1–2 weeks for a solo developer), not a fixed deadline. Re-estimate after implementation and device benchmarks.
+
+## Release gates
+- **Prototype MVP:** one mirror, one customer session, local catalog, browser camera, body tracking, 2D garment overlay, RFID simulator, and shopping flow.
+- **Retail demo:** stable end-to-end flow, repeatable demo data, privacy controls, measured performance, and retailer-facing product story.
+- **B2B pilot:** tenant/store separation, retailer catalog workflow, device onboarding, monitoring, and real hardware.
+- **Commercial scale:** deployment automation, security review, support operations, analytics, validated multi-store architecture.
+
+## Sprint 0 — Repository and development foundation
+**Goal:** reproducible development baseline.  
+**Milestones:** M0.1 repository conventions/architecture; M0.2 React + TypeScript + Vite app; M0.3 FastAPI health endpoint; M0.4 Windows setup and environment template; M0.5 lint/format/smoke tests.  
+**Acceptance:** clean clone starts from documented Windows commands; frontend loads; GET /api/health is healthy; no paid service/GPU/Docker/database required; no secrets or real customer/RFID data committed.  
+**GitHub:** [Issue #1](https://github.com/Neirouz123/Smart_mirror/issues/1)
+
+## Sprint 1 — Smart mirror UI and camera lifecycle
+**Goal:** customer-facing mirror shell.  
+**Milestones:** M1.1 full-screen responsive mirror; M1.2 explicit camera permission/start/stop; M1.3 mirrored preview and error handling; M1.4 typed mock catalog; M1.5 selected-item panel and local bag; M1.6 API health check.  
+**Acceptance:** camera tracks released on stop/unmount; permission/missing-camera states handled; catalog/cart work; API status visible; no video upload/storage; usable at laptop and narrow viewport.  
+**GitHub:** [Issue #2](https://github.com/Neirouz123/Smart_mirror/issues/2)
+
+## Sprint 2 — Browser computer vision and body tracking
+**Goal:** detect and track one customer.  
+**Milestones:** M2.1 MediaPipe Pose Landmarker; M2.2 landmark canvas; M2.3 coordinate normalization for mirrored/resized video; M2.4 confidence/no-pose/person-exit states; M2.5 FPS/inference/dropped-frame measurements; M2.6 segmentation if resource budget allows.  
+**Acceptance:** landmarks align at supported viewports; brief occlusion/person exit does not crash; inference does not block UI; benchmark records device/browser/resolution/settings/FPS/latency; fallback documented.  
+**GitHub:** [Issue #3](https://github.com/Neirouz123/Smart_mirror/issues/3)
+
+## Sprint 3 — 2D AR garment rendering
+**Goal:** garment overlay follows body movement.  
+**Milestones:** M3.1 transparent asset requirements/licensing; M3.2 garment anchor metadata; M3.3 first top placement; M3.4 smoothing/scaling/rotation; M3.5 garment switching/category layouts; M3.6 foreground occlusion investigation.  
+**Acceptance:** one top follows shoulder/torso landmarks; overlay remains registered during small movements; switching does not restart tracking; low-confidence pose hides/freezes overlay; limitations documented.  
+**GitHub:** [Issue #4](https://github.com/Neirouz123/Smart_mirror/issues/4)
+
+## Sprint 4 — RFID and device-event integration
+**Goal:** physical-item detection selects a catalog variant through replaceable device contract.  
+**Milestones:** M4.1 normalized tag_detected/tag_lost schemas; M4.2 RFID simulator; M4.3 tag-to-variant mapping; M4.4 WebSocket events to mirror; M4.5 debounce/duplicate/unknown-tag handling; M4.6 touchscreen fallback.  
+**Acceptance:** simulated tag selects variant; unknown tags recover gracefully; duplicate reads do not duplicate cart items; UI survives disconnect; physical reader can implement same contract.  
+**GitHub:** [Issue #5](https://github.com/Neirouz123/Smart_mirror/issues/5)
+
+## Sprint 5 — Complete customer fitting and shopping journey
+**Goal:** coherent end-to-end retail experience.  
+**Milestones:** M5.1 start/end sessions; M5.2 outfit selection/replacement; M5.3 size/color/variant selection; M5.4 session cart; M5.5 request assistance; M5.6 catalog-driven complementary suggestions; M5.7 idle timeout/reset.  
+**Acceptance:** customer can start/use/end without developer tools; RFID and touchscreen share session state; cart totals consistent; assistance creates staff-visible demo event; reset clears transient state; recommendations are explainable catalog rules.  
+**GitHub:** [Issue #6](https://github.com/Neirouz123/Smart_mirror/issues/6)
+
+## Sprint 6 — Retailer dashboard and B2B foundations
+**Goal:** retailer configures and understands a pilot mirror.  
+**Milestones:** M6.1 retailer/store/mirror tenancy; M6.2 authenticated roles; M6.3 product/variant management; M6.4 RFID mapping management; M6.5 mirror status/assistance view; M6.6 privacy-preserving aggregated metrics.  
+**Acceptance:** retailer manages catalog; store users only access authorized data; mirror credentials revocable; analytics minimize personal data; tenant isolation tested.  
+**GitHub:** [Issue #7](https://github.com/Neirouz123/Smart_mirror/issues/7)
+
+## Sprint 7 — Pilot readiness, privacy, reliability and hardware
+**Goal:** prepare sponsor-backed in-store pilot.  
+**Milestones:** M7.1 physical RFID reader adapter; M7.2 camera/display/two-way mirror evaluation and calibration; M7.3 structured logs/health/recovery; M7.4 privacy/consent/retention/deletion; M7.5 long-session/network/device-loss tests; M7.6 repeatable install/update; M7.7 retailer acceptance and pilot feedback.  
+**Acceptance:** hardware selected against sponsor budget and compatibility; device/backend recovery safe; no video recording by default; repeatable deployment; pilot metrics agreed with retailer.  
+**GitHub:** [Issue #8](https://github.com/Neirouz123/Smart_mirror/issues/8)
+
+## Stretch backlog
+3D assets/cloth simulation; multi-person and multi-camera; validated sizing; advanced AI recommendations; POS/ERP/inventory integrations; cloud fleet management; A/B testing and conversion attribution; accessibility, localization, and retailer branding.
+
+## Definition of Done
+1. Acceptance criteria demonstrated.
+2. Loading, empty, and error states handled.
+3. Tests or reproducible manual test exist.
+4. Setup/configuration docs updated.
+5. No secrets or real customer data committed.
+6. Limitations and performance measurements recorded.
