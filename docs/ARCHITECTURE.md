@@ -1,0 +1,1 @@
+docs: define SmartFit modular architecture
