@@ -15,6 +15,17 @@ function streamMock() {
   return { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
 }
 
+class ReadyWorkerMock extends EventTarget {
+  static instances: ReadyWorkerMock[] = [];
+  terminate = vi.fn();
+  constructor() { super(); ReadyWorkerMock.instances.push(this); }
+  postMessage(message: unknown) {
+    const type = (message as { type?: string }).type;
+    if (type === "init") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: { type: "ready" } })));
+    if (type === "dispose") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", { data: { type: "disposed" } })));
+  }
+}
+
 describe("SmartFit customer experience", () => {
   beforeEach(() => {
     tracks.length = 0;
@@ -102,6 +113,32 @@ describe("SmartFit customer experience", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Camera disconnected");
     expect((screen.getByLabelText("Mirrored live camera preview") as HTMLVideoElement).srcObject).toBeNull();
     view.unmount();
+  });
+
+  it("switches garments and unsupported products without restarting camera or pose worker", async () => {
+    ReadyWorkerMock.instances.length = 0;
+    vi.stubGlobal("Worker", ReadyWorkerMock);
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Start camera/ }));
+    await waitFor(() => expect(screen.getByText("Camera is on")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Start pose tracking" }));
+    await waitFor(() => expect(screen.getByText("Pose model ready. Step into view.")).toBeInTheDocument());
+    expect(ReadyWorkerMock.instances).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    await user.click(screen.getByRole("button", { name: /Studio cotton tee/ }));
+    expect(screen.getByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    expect(ReadyWorkerMock.instances).toHaveLength(1);
+    expect(screen.getByText("Camera is on")).toBeInTheDocument();
+    expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bottoms" }));
+    await user.click(screen.getByRole("button", { name: /Everyday wide trouser/ }));
+    expect(screen.getByRole("heading", { name: "Everyday wide trouser" })).toBeInTheDocument();
+    expect(screen.getByTestId("try-on-status")).toHaveTextContent("not available");
+    expect(ReadyWorkerMock.instances).toHaveLength(1);
+    expect(tracks[0].stop).not.toHaveBeenCalled();
   });
 });
 

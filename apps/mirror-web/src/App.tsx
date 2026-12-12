@@ -6,6 +6,8 @@ import { useCamera } from "./useCamera";
 import { PoseOverlay } from "./features/pose/PoseOverlay";
 import { PoseDiagnostics } from "./features/pose/PoseDiagnostics";
 import { usePoseTracking } from "./features/pose/usePoseTracking";
+import { getGarmentConfig } from "./features/garments/garmentCatalog";
+import { GarmentOverlay, type GarmentAssetStatus } from "./features/garments/GarmentOverlay";
 
 type ApiStatus = "checking" | "online" | "offline";
 type CategoryFilter = "all" | Product["category"];
@@ -25,6 +27,7 @@ export default function App() {
   const [selectedVariantId, setSelectedVariantId] = useState(products[0].variants.find((variant) => variant.stock > 0)?.id ?? products[0].variants[0].id);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [feedback, setFeedback] = useState("");
+  const [garmentAssetStatus, setGarmentAssetStatus] = useState<GarmentAssetStatus>("loading");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +47,7 @@ export default function App() {
   const visibleProducts = products.filter((product) => category === "all" || product.category === category);
   const selectedProduct = products.find((product) => product.id === selectedProductId) ?? products[0];
   const selectedVariant = selectedProduct.variants.find((variant) => variant.id === selectedVariantId) ?? selectedProduct.variants[0];
+  const selectedGarment = getGarmentConfig(selectedProduct);
   const colorVariants = selectedProduct.variants.filter((variant) => variant.colorName === selectedVariant.colorName);
   const colors = [...new Map(selectedProduct.variants.map((variant) => [variant.color, variant])).values()];
   const subtotal = calculateCartSubtotal(cart);
@@ -83,7 +87,10 @@ export default function App() {
         <section className="mirror-column" aria-label="Camera fitting view">
           <div className={"mirror-stage " + (camera.status === "active" ? "camera-active" : "")}>
             <video ref={videoRef} className="camera-video" autoPlay playsInline muted aria-label="Mirrored live camera preview" />
-            {camera.status === "active" && pose.enabled && <PoseOverlay videoRef={videoRef} landmarks={pose.landmarks} state={pose.state} />}
+            {camera.status === "active" && pose.enabled && <>
+              <GarmentOverlay videoRef={videoRef} garment={selectedGarment} color={selectedVariant.color} landmarks={pose.landmarks} state={pose.state} onAssetStatus={setGarmentAssetStatus} />
+              <PoseOverlay videoRef={videoRef} landmarks={pose.landmarks} state={pose.state} />
+            </>}
             {camera.status !== "active" && <div className="mirror-empty"><div className="mirror-icon"><span /><span /><span /></div><p className="empty-title">Your mirror is ready</p><p className="empty-copy">Start the camera when you are ready. Your video stays in this browser.</p></div>}
             <div className="mirror-topline"><span>SMARTFIT / MIRROR 01</span><span className="privacy-tag">PRIVATE SESSION</span></div>
             {camera.status === "active" && <div className="mirror-bottomline"><span className="live-dot" /> LIVE PREVIEW <span className="local-note">· on this device</span></div>}
@@ -109,6 +116,15 @@ export default function App() {
           </button>)}</div>
           <section className="selected-panel" aria-label="Selected product details"><div className="selected-heading"><div><p className="eyebrow">YOUR SELECTION</p><h2>{selectedProduct.name}</h2></div><span className="selected-price">{currency(selectedProduct.price, selectedProduct.currency)}</span></div>
             <p className="selected-description">{selectedProduct.description}</p>
+            <p className="try-on-message" role="status" data-testid="try-on-status">
+              {!selectedGarment ? "Virtual try-on is not available for this item yet."
+                : garmentAssetStatus === "error" ? "This garment preview could not be loaded."
+                  : camera.status !== "active" || !pose.enabled ? "Start the camera and pose tracking to preview this garment."
+                    : pose.state === "tracking" ? garmentAssetStatus === "ready" ? "Live garment preview is on." : "Loading garment preview…"
+                      : pose.state === "no_pose" || pose.state === "low_confidence" ? "Step into view so both shoulders can be tracked."
+                        : pose.state === "error" ? "Pose tracking is unavailable; the garment preview is hidden."
+                          : "Waiting for a reliable pose…"}
+            </p>
             <span className="field-label" id="color-label">Color</span><div className="color-options" role="group" aria-labelledby="color-label">{colors.map((variant) => { const out = !selectedProduct.variants.some((item) => item.color === variant.color && item.stock > 0); return <button key={variant.color} type="button" className={"color-option " + (selectedVariant.color === variant.color ? "chosen" : "")} style={{ "--swatch": variant.color } as React.CSSProperties} disabled={out} aria-label={variant.colorName + (out ? ", unavailable" : "")} aria-pressed={selectedVariant.color === variant.color} onClick={() => chooseColor(variant.color)}><span /></button>; })}<span className="variant-name">{selectedVariant.colorName}</span></div>
             <label className="field-label" htmlFor="size-choice">Size</label><select id="size-choice" aria-label="Size" value={selectedVariant.size} onChange={(event) => chooseSize(event.target.value)}>{[...new Set(selectedProduct.variants.map((variant) => variant.size))].map((size) => { const variant = colorVariants.find((item) => item.size === size); return <option key={size} value={size} disabled={!variant || variant.stock < 1}>{size}{variant && variant.stock < 1 ? " — sold out" : variant && variant.stock <= 2 ? " — only " + variant.stock + " left" : ""}</option>; })}</select>
             <div className="stock-line" aria-live="polite">{selectedVariant.stock > 0 ? selectedVariant.stock <= 2 ? "Only " + selectedVariant.stock + " left in this size" : "In stock" : "This color and size are unavailable"}</div>

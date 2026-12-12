@@ -16,16 +16,16 @@ button { color: inherit; }
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.16fr) minmax(360px, .84fr); gap: clamp(36px, 6.6vw, 100px); padding: 38px 0 28px; }
 .mirror-column { min-width: 0; display: flex; flex-direction: column; }
 .mirror-stage { min-height: 440px; flex: 1; position: relative; overflow: hidden; border: 1px solid #ffffff20; border-radius: 160px 160px 12px 12px; background: radial-gradient(ellipse at 50% 45%, #343b31 0%, #222720 42%, #171a18 76%); box-shadow: inset 0 0 60px #00000024, 0 24px 70px #00000024; }
-.mirror-stage::before { content: ""; position: absolute; inset: 10px; border: 1px solid #ffffff14; border-radius: 152px 152px 7px 7px; z-index: 2; pointer-events: none; }
-.camera-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; position: absolute; inset: 0; }
+.mirror-stage::before { content: ""; position: absolute; inset: 10px; border: 1px solid #ffffff14; border-radius: 152px 152px 7px 7px; z-index: 4; pointer-events: none; }
+.camera-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; position: absolute; inset: 0; z-index: 0; }
 .camera-active .camera-video { display: block; }
-.camera-active::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000002b, transparent 24%, transparent 76%, #00000037); pointer-events: none; }
+.camera-active::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, #0000002b, transparent 24%, transparent 76%, #00000037); pointer-events: none; }
 .mirror-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 50px 20px; }
 .mirror-icon { position: relative; width: 74px; height: 74px; display: flex; justify-content: center; align-items: center; gap: 5px; border: 1px solid #c9ed8345; border-radius: 50%; background: #c9ed8309; margin-bottom: 22px; }
 .mirror-icon::before { content: ""; position: absolute; inset: 8px; border: 1px solid #ffffff18; border-radius: 50%; }
 .mirror-icon span { height: 21px; width: 3px; border-radius: 5px; background: var(--accent); opacity: .82; }.mirror-icon span:first-child,.mirror-icon span:last-child { height: 13px; opacity: .48; }
 .empty-title { margin: 0 0 8px; font: 600 20px "Segoe UI", Arial, sans-serif; }.empty-copy { max-width: 240px; margin: 0; color: #a0a49a; font-size: 12px; line-height: 1.7; }
-.mirror-topline, .mirror-bottomline { position: absolute; z-index: 3; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 25px 29px; color: #ffffff94; font-size: 8px; font-weight: 700; letter-spacing: 1.4px; }
+.mirror-topline, .mirror-bottomline { position: absolute; z-index: 5; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 25px 29px; color: #ffffff94; font-size: 8px; font-weight: 700; letter-spacing: 1.4px; }
 .mirror-topline { top: 0; }.privacy-tag { padding: 7px 9px; border-radius: 20px; background: #11151077; backdrop-filter: blur(8px); font-size: 7px; }.lock-icon { font-size: 8px; color: var(--accent); margin-right: 5px; }.mirror-bottomline { bottom: 0; justify-content: flex-start; gap: 8px; font-size: 8px; }.local-note { color: #ffffff80; font-weight: 400; letter-spacing: .2px; }
 .camera-controls { display: flex; justify-content: space-between; align-items: center; padding: 17px 2px 13px; }.camera-copy { display: flex; align-items: center; gap: 9px; color: #b2b4ac; font-size: 11px; }.camera-off { background: #71756d; box-shadow: none; }.camera-starting { background: #d2a052; animation: pulse 1s infinite alternate; }.camera-error { background: #d56b63; box-shadow: none; }@keyframes pulse { to { opacity: .35; } }
 .camera-button { border: 0; border-radius: 5px; padding: 12px 15px; background: var(--accent); color: #1c2115; font-weight: 700; font-size: 11px; cursor: pointer; transition: filter .15s, transform .15s; }.camera-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }.camera-button:disabled { opacity: .65; cursor: wait; }.camera-button span { margin-left: 19px; font-size: 16px; }.camera-button.secondary { color: #dedfd8; background: #ffffff12; border: 1px solid #ffffff20; }.camera-button.secondary span { font-size: 10px; }
@@ -62,7 +62,10 @@ button { color: inherit; }
 button, a, select { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-.pose-overlay { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.garment-overlay, .pose-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.garment-overlay { z-index: 2; }
+.pose-overlay { z-index: 3; }
+.try-on-message { min-height: 14px; margin: 8px 0 2px; color: #aeb4a8; font-size: 10px; line-height: 1.5; }
 .pose-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 2px 10px; }
 .pose-toggle { min-height: 44px; border: 1px solid #ffffff24; border-radius: 5px; padding: 10px 13px; background: #ffffff0d; color: #e5e8dc; font-size: 11px; font-weight: 650; cursor: pointer; }
 .pose-toggle[aria-pressed="true"] { border-color: #c9ed8370; color: var(--accent); }

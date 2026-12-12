@@ -1,6 +1,6 @@
 # SmartFit — Smart Retail Fitting Room
 
-SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 provides the responsive catalog and camera preview. Sprint 2 adds opt-in, browser-local single-person pose tracking with a canvas landmark overlay.
+SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 provides the responsive catalog and camera preview. Sprint 2 adds opt-in, browser-local single-person pose tracking. Sprint 3 adds a first 2D garment preview using that existing pose output.
 
 ## Current features
 
@@ -9,8 +9,9 @@ SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprin
 - Add variants to a bag, adjust quantities within stock, remove lines, and view subtotal.
 - Explicitly start/stop a 640×480 camera preview. Permission, missing/busy device, disconnection, hidden-tab, and cleanup states are handled.
 - Opt-in pose tracking runs MediaPipe Pose Landmarker in a dedicated worker, using the locally hosted Lite model and WASM. It shows 33 landmarks, confidence/no-pose/error states, and timing/FPS diagnostics.
+- Opt-in 2D try-on draws local SVG silhouettes for the linen shirt and cotton tee over the tracked torso. Variant color tints the selected garment; unsupported products show a fallback. Switching products keeps the camera and pose worker running.
 - Local FastAPI health endpoint at `/api/health`.
-- Frontend unit and interaction tests. Pose tracking is implemented; RFID, AR garment overlays, checkout, persistence, and staff assistance are not implemented.
+- Frontend unit and interaction tests. RFID, checkout, persistence, and staff assistance are not implemented.
 
 Camera video and derived landmarks stay in the browser; the app does not record, upload, or store frames or landmarks. MediaPipe Tasks may send usage/performance telemetry to Google; see its [privacy notice](https://developers.google.com/mediapipe/solutions/vision/pose_landmarker/web_js#usage_tracking). The application itself does not make network requests for inference after setup. No physical RFID reader or tags are available or required. Catalog stock and products are synthetic demo data.
 
@@ -87,7 +88,7 @@ CI runs these checks on GitHub Actions. A successful local run does not imply a 
 
 GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/49002319441) passed both jobs for acceptance-review commit `de39b26`. Frontend checks passed (typecheck, 22 tests, production build); backend checks passed (pytest, Ruff). The user confirmed that webcam operation and the narrow viewport walkthrough work. Sprint 1 acceptance is complete.
 
-Sprint 2 pose tracking is implemented; virtual garment rendering remains a Sprint 3 feature. GitHub Actions run [#7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) passed both frontend and backend jobs for commit `a55a462` (51 frontend tests, typecheck, build, backend pytest, and Ruff). The user reports successful brief-occlusion recovery and desktop/narrow viewport benchmark checks, with inference reported at 32–69 ms. Full benchmark metadata and FPS/skipped-frame measurements are still missing; see [the development guide](docs/DEVELOPMENT.md). Do not treat configured FPS targets or the two earlier live snapshots as sustained results.
+Sprint 2 pose tracking is implemented; Sprint 3 try-on code is under acceptance review. Frontend regression tests, typecheck, and production build are recorded in the development guide; live camera registration and device performance still need a manual walkthrough. GitHub Actions run [#7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) passed both frontend and backend jobs for commit `a55a462` (51 frontend tests, typecheck, build, backend pytest, and Ruff). The user reports successful brief-occlusion recovery and desktop/narrow viewport benchmark checks, with inference reported at 32–69 ms. Full benchmark metadata and FPS/skipped-frame measurements are still missing; see [the development guide](docs/DEVELOPMENT.md). Do not treat configured FPS targets or the two earlier live snapshots as sustained results.
 
 Pose worker shutdown now waits for asynchronous model initialization to settle, closes any late-created model before acknowledging disposal, and ignores stale startup/inference messages. Deterministic regression tests cover initialization/disposal races, initialization failure, repeated disposal, post-disposal messages, and rapid tracking cancellation/retry. The sustained performance benchmark remains pending.
 
