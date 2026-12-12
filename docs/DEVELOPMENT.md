@@ -74,7 +74,7 @@ ruff check .
 ## Sprint 1 verification status
 Sprint 1 review commit `de39b26` passed GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/49002319441). Frontend typecheck, 22 tests, build, backend pytest, and Ruff passed. The user confirmed manual camera operation and the narrow viewport walkthrough.
 
-The latest verified Sprint 2 baseline is commit `eed0db9`, which passed [GitHub Actions run #6](https://github.com/Neirouz123/Smart_mirror/actions/runs/49022930522) with frontend and backend jobs successful. Follow-up changes after that SHA require their own successful run.
+The Sprint 2 reliability follow-up is commit `a55a462`, which passed [GitHub Actions run #7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) with frontend and backend jobs successful (51 frontend tests, typecheck, production build, backend pytest, and Ruff).
 
 Backend validation from `services/api`:
 ~~~powershell
