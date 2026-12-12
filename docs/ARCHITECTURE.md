@@ -9,9 +9,9 @@ Current environment: Windows 11, 8 GB RAM, integrated graphics, browser + local 
 ~~~mermaid
 flowchart LR
   subgraph Mirror["Mirror browser"]
-    Camera["Camera API"] --> CV["Pose / segmentation"]
-    CV --> AR["2D garment renderer"]
-    AR --> UI["Mirror UI / catalog / bag"]
+    Camera["Camera API"] --> CV["Pose Landmarker worker"]
+    CV --> Overlay["Landmark canvas"]
+    Overlay --> UI["Mirror UI / catalog / bag"]
   end
   subgraph Backend["FastAPI backend"]
     API["API routes"] --> Sessions["Session service"]
@@ -105,4 +105,12 @@ The current mirror app lives in `apps/mirror-web/src`. `catalog.ts` defines type
 
 `useCamera.ts` owns a single media stream, requests a modest 640×480 user-facing video stream with audio disabled, stops tracks on user action, hidden-tab transition, and unmount, and handles permission/device errors and track termination. Camera processing remains in the browser. The preview is not sent to the FastAPI service.
 
-The only implemented backend route is the local health check. The intended future device event envelope is a contract only; there is no simulator, reader adapter, RFID tag mapping, or physical RFID integration in Sprint 1. No fake physical tag IDs are configured. There is also no pose inference or garment overlay yet.
+The only implemented backend route is the local health check. The intended future device event envelope is a contract only; there is no simulator, reader adapter, RFID tag mapping, or physical RFID integration. No fake physical tag IDs are configured.
+
+## Sprint 2 pose tracking implementation
+
+`apps/mirror-web/src/features/pose/` contains a React hook, worker client, MediaPipe module worker, normalized landmark types, confidence and coordinate utilities, canvas overlay, and diagnostics. The hook consumes the existing camera `videoRef`; it does not request a second stream. It creates the worker only while both the camera and the user's pose toggle are active. The worker runs the pinned MediaPipe Tasks Vision package in VIDEO mode with one pose, CPU delegate, and segmentation disabled. Only the 33 normalized landmark points and inference duration are returned to the UI thread; video frames are not persisted or sent to the backend.
+
+The canvas maps normalized points through the same `object-fit: cover` crop and horizontal mirror as the preview, and resizes with `ResizeObserver` and device pixel ratio. The overlay is hidden for no-pose/low-confidence states. Frame creation is limited to 8 FPS at 480×360 initially; after five samples at or above 140 ms, inference adapts to 5 FPS at 320×240. Diagnostics display measured browser inference duration/FPS, render FPS, skipped frames, last successful pose time, resolution, and target rate. These are live diagnostics, not a saved benchmark.
+
+`npm run setup:pose-assets` fetches the 5.8 MB MediaPipe Pose Landmarker Lite float16 model from Google Storage and verifies SHA-256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` before placing it in the ignored `public/models/` directory. The worker bundles the pinned package's generated module-mode WASM loader source and loads it through an in-memory Blob URL, while Vite serves the matching WASM binary as a local asset. This uses the ES module factory needed in a module worker and prevents Vite from transforming the generated loader. No separate WASM setup step is needed. The Lite model and package are Apache-2.0 licensed. First model setup requires a network connection; runtime inference reads local assets. The MediaPipe Tasks usage tracking may send usage/performance telemetry to Google; no camera frames or landmark arrays are uploaded by the app. The diagnostics' browser animation rate is a measured `requestAnimationFrame` cadence, not a measurement of camera capture or canvas draw throughput. Person segmentation and garment rendering are intentionally not implemented. See README for browser requirements, usage, and manual acceptance steps.

@@ -8,9 +8,11 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "setup:pose-assets": "node scripts/setup-pose-assets.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

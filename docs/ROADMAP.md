@@ -22,9 +22,10 @@ Sprint length is a planning assumption (roughly 1–2 weeks for a solo developer
 **GitHub:** [Issue #2](https://github.com/Neirouz123/Smart_mirror/issues/2)
 
 ## Sprint 2 — Browser computer vision and body tracking
+**Status: IMPLEMENTED LOCALLY; ACCEPTANCE IN PROGRESS.** Browser-local MediaPipe Pose Landmarker Lite runs in a dedicated worker, with a landmark canvas, confidence/no-pose/error states, resolution/FPS fallback, and diagnostics. Frontend typecheck, 35 unit tests, and production build pass locally. The user manually confirmed tracking, desktop/narrow alignment, leaving/re-entering frame, camera stop/restart, touch interactions, and camera access checks on 2026-12-12. Two frames from the user's running camera video showed 40.1 ms / 7.8 inference FPS / 3 skipped frames and 68.4 ms / 7.1 inference FPS / 1 skipped frame, with 60.1 browser animation FPS and 480×360 input at an 8 FPS target in standard profile. Device/browser details and a sustained benchmark remain outstanding. Local model/WASM setup is documented. A GitHub Actions run for these changes is also outstanding; do not mark complete yet.
 **Goal:** detect and track one customer.
 **Milestones:** M2.1 MediaPipe Pose Landmarker; M2.2 landmark canvas; M2.3 coordinate normalization for mirrored/resized video; M2.4 confidence/no-pose/person-exit states; M2.5 FPS/inference/dropped-frame measurements; M2.6 segmentation if resource budget allows.
-**Acceptance:** landmarks align at supported viewports; brief occlusion/person exit does not crash; inference does not block UI; benchmark records device/browser/resolution/settings/FPS/latency; fallback documented.
+**Acceptance:** landmarks align at supported viewports; brief occlusion/person exit does not crash; inference does not block UI; benchmark records device/browser/resolution/settings/FPS/latency; fallback documented. Configuration targets alone do not satisfy the benchmark requirement.
 **GitHub:** [Issue #3](https://github.com/Neirouz123/Smart_mirror/issues/3)
 
 ## Sprint 3 — 2D AR garment rendering

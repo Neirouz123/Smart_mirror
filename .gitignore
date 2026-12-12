@@ -24,3 +24,5 @@ Thumbs.db
 *.sqlite
 *.db
 data/local/
+
+apps/mirror-web/public/models/pose_landmarker_lite.task

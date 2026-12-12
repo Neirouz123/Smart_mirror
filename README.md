@@ -1,6 +1,6 @@
 # SmartFit — Smart Retail Fitting Room
 
-SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 delivers a responsive customer interface with a private browser camera preview, synthetic clothing catalog, size/color/stock selection, and a variant-aware shopping bag.
+SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 provides the responsive catalog and camera preview. Sprint 2 adds opt-in, browser-local single-person pose tracking with a canvas landmark overlay.
 
 ## Current features
 
@@ -8,10 +8,11 @@ SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprin
 - Filter by tops, bottoms, and outerwear; select product, color, and available size.
 - Add variants to a bag, adjust quantities within stock, remove lines, and view subtotal.
 - Explicitly start/stop a 640×480 camera preview. Permission, missing/busy device, disconnection, hidden-tab, and cleanup states are handled.
+- Opt-in pose tracking runs MediaPipe Pose Landmarker in a dedicated worker, using the locally hosted Lite model and WASM. It shows 33 landmarks, confidence/no-pose/error states, and timing/FPS diagnostics.
 - Local FastAPI health endpoint at `/api/health`.
 - Frontend unit and interaction tests. RFID, body tracking, AR overlays, checkout, persistence, and staff assistance are not implemented.
 
-Camera video stays in the browser; the app does not record, upload, or store frames. No physical RFID reader or tags are available or required. Catalog stock and products are synthetic demo data.
+Camera video and derived landmarks stay in the browser; the app does not record, upload, or store frames or landmarks. MediaPipe Tasks may send usage/performance telemetry to Google; see its [privacy notice](https://developers.google.com/mediapipe/solutions/vision/pose_landmarker/web_js#usage_tracking). The application itself does not make network requests for inference after setup. No physical RFID reader or tags are available or required. Catalog stock and products are synthetic demo data.
 
 ## Technology
 
@@ -42,8 +43,11 @@ Frontend (one terminal):
 ~~~powershell
 cd apps/mirror-web
 npm ci
+npm run setup:pose-assets
 npm run dev
 ~~~
+
+The setup command downloads the Apache-2.0 Lite model once and verifies its SHA-256 before placing it under `public/models/`. The pinned module-mode WASM loader source is bundled into the worker and loaded from a Blob URL; Vite serves its matching binary as a local asset. This avoids Vite transforming MediaPipe's generated loader and uses the loader's ES module factory supported by module workers. The model directory is ignored by Git. Keep the model available locally when running the app. The Lite model is 5.8 MB; details and license are in the [model card](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite). Pose processing uses `VIDEO` mode, one pose, and CPU inference; segmentation is disabled. The initial sample target is 8 FPS at 480×360 and drops to 5 FPS at 320×240 after repeated slow inferences. These are configuration targets, not measured device performance.
 
 Open http://127.0.0.1:5173. Camera use requires localhost or another secure browser context.
 
@@ -83,8 +87,10 @@ CI runs these checks on GitHub Actions. A successful local run does not imply a 
 
 GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124) passed both jobs for acceptance-review commit `de39b26`. Frontend checks passed (typecheck, 22 tests, production build); backend checks passed (pytest, Ruff). The user confirmed that webcam operation and the narrow viewport walkthrough work. Sprint 1 acceptance is complete.
 
+Sprint 2 implementation is in progress. The local frontend typecheck, 35 unit tests, and production build pass. The user manually confirmed camera pose tracking, landmark alignment at desktop and narrow widths, leaving/re-entering the frame, camera stop/restart while tracking, touch interactions, and camera access checks on 2026-12-12. Two user-provided video frames showed live diagnostics at 480×360 and an 8 FPS target: 40.1 ms / 7.8 inference FPS / 3 skipped frames, then 68.4 ms / 7.1 inference FPS / 1 skipped frame; browser animation was 60.1 FPS and profile standard in both. Device/browser metadata and a sustained benchmark are not recorded yet. A clean `npm ci` attempt is blocked on this Windows machine by `EPERM` while npm tries to unlink `node_modules/@esbuild/.../esbuild.exe`; `npm install` restored the dependency tree and the checks passed afterward. No Sprint 2 GitHub Actions run has been verified. Do not treat configured FPS thresholds as benchmark results.
+
 ## Limitations and roadmap
 
-The catalog is static synthetic data. Camera video is only a mirrored preview; there is no virtual try-on rendering. Cart data is in memory and there is no checkout or payment. No RFID reader or tag integration is implemented. These are intentionally deferred; see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The catalog is static synthetic data. Pose tracking draws landmarks only; there is no virtual try-on rendering. Cart data is in memory and there is no checkout or payment. No RFID reader or tag integration is implemented. These are intentionally deferred; see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for detailed Windows commands and manual walkthrough.

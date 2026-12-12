@@ -3,6 +3,9 @@ import type { Product, ProductVariant } from "./catalog";
 import { products } from "./catalog";
 import { addCartLine, changeCartQuantity, type CartLine } from "./cart";
 import { useCamera } from "./useCamera";
+import { PoseOverlay } from "./features/pose/PoseOverlay";
+import { PoseDiagnostics } from "./features/pose/PoseDiagnostics";
+import { usePoseTracking } from "./features/pose/usePoseTracking";
 
 type ApiStatus = "checking" | "online" | "offline";
 type CategoryFilter = "all" | Product["category"];
@@ -15,6 +18,7 @@ const currency = (amount: number, code: string) => new Intl.NumberFormat("en-US"
 export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const camera = useCamera(videoRef);
+  const pose = usePoseTracking(videoRef, camera.status === "active");
   const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [selectedProductId, setSelectedProductId] = useState(products[0].id);
@@ -79,6 +83,7 @@ export default function App() {
         <section className="mirror-column" aria-label="Camera fitting view">
           <div className={"mirror-stage " + (camera.status === "active" ? "camera-active" : "")}>
             <video ref={videoRef} className="camera-video" autoPlay playsInline muted aria-label="Mirrored live camera preview" />
+            {camera.status === "active" && pose.enabled && <PoseOverlay videoRef={videoRef} landmarks={pose.landmarks} state={pose.state} />}
             {camera.status !== "active" && <div className="mirror-empty"><div className="mirror-icon"><span /><span /><span /></div><p className="empty-title">Your mirror is ready</p><p className="empty-copy">Start the camera when you are ready. Your video stays in this browser.</p></div>}
             <div className="mirror-topline"><span>SMARTFIT / MIRROR 01</span><span className="privacy-tag">PRIVATE SESSION</span></div>
             {camera.status === "active" && <div className="mirror-bottomline"><span className="live-dot" /> LIVE PREVIEW <span className="local-note">· on this device</span></div>}
@@ -86,6 +91,12 @@ export default function App() {
           <div className="camera-controls"><div className="camera-copy" aria-live="polite"><span className={"camera-indicator camera-" + camera.status} />{camera.status === "active" ? "Camera is on" : camera.status === "starting" ? "Connecting to camera…" : camera.status === "error" ? "Camera needs attention" : "Camera is off"}</div>
             {camera.status === "active" ? <button className="camera-button secondary" type="button" onClick={camera.stop}>Stop camera</button> : <button className="camera-button" type="button" onClick={() => void camera.start()} disabled={camera.status === "starting"}>{camera.status === "starting" ? "Starting…" : camera.status === "error" ? "Try camera again" : "Start camera"}<span aria-hidden="true">→</span></button>}
           </div>
+          {camera.status === "active" && <div className="pose-controls">
+            <button className="pose-toggle" type="button" aria-pressed={pose.enabled} onClick={() => pose.setEnabled(!pose.enabled)}>{pose.enabled ? pose.state === "error" ? "Stop tracking to retry" : "Stop pose tracking" : "Start pose tracking"}</button>
+            <span className="pose-state" aria-live="polite">{pose.state === "loading" ? "Loading local pose model…" : pose.state === "ready" ? "Pose model ready. Step into view." : pose.state === "tracking" ? "Tracking one person locally" : pose.state === "no_pose" ? "No person detected" : pose.state === "low_confidence" ? "Pose is partly obscured" : pose.state === "error" ? "Pose tracking unavailable" : "Pose tracking is off"}</span>
+          </div>}
+          {pose.message && <p className="pose-error" role="alert">{pose.message}</p>}
+          {camera.status === "active" && pose.enabled && <PoseDiagnostics metrics={pose.metrics} />}
           {camera.message && <p className="camera-error" role="alert">{camera.message}</p>}
           <p className="privacy-note"><span aria-hidden="true">◆</span> Camera frames are not recorded, uploaded, or stored by SmartFit.</p>
         </section>

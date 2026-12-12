@@ -61,3 +61,18 @@ button { color: inherit; }
 .remove-line { font-size: 19px; }
 button, a, select { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.pose-overlay { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.pose-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 2px 10px; }
+.pose-toggle { min-height: 44px; border: 1px solid #ffffff24; border-radius: 5px; padding: 10px 13px; background: #ffffff0d; color: #e5e8dc; font-size: 11px; font-weight: 650; cursor: pointer; }
+.pose-toggle[aria-pressed="true"] { border-color: #c9ed8370; color: var(--accent); }
+.pose-toggle:focus-visible, .camera-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pose-state { color: #9da397; font-size: 10px; line-height: 1.5; }
+.pose-error { margin: 0 0 10px; color: #f0b4ae; font-size: 11px; line-height: 1.5; }
+.pose-diagnostics { margin: 0 0 12px; border: 1px solid #ffffff18; border-radius: 5px; color: #aeb4a8; font-size: 10px; }
+.pose-diagnostics summary { min-height: 40px; display: flex; align-items: center; padding: 0 10px; cursor: pointer; }
+.pose-diagnostics dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 10px 10px; }
+.pose-diagnostics dl > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pose-diagnostics dt { color: #828a7b; }
+.pose-diagnostics dd { margin: 0; color: #e0e5d6; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) { .pose-controls { align-items: flex-start; flex-direction: column; gap: 6px; }.pose-state { font-size: 9px; }.pose-diagnostics dl { grid-template-columns: 1fr 1fr; } }
