@@ -41,6 +41,12 @@ npm run build
 
 The one-time setup downloads and verifies the local Lite pose model; the model is not committed. The worker loads MediaPipe's module-mode WASM loader from an in-memory Blob URL and uses its matching Vite-served local WASM binary, avoiding Vite transforming the generated loader. Pose tracking requires a modern browser with WebAssembly, module workers, `createImageBitmap`, `ResizeObserver`, Blob URLs, and camera access on localhost or HTTPS. Start the camera, then use **Pose tracking** to enable/disable the overlay. Tracking failure leaves the camera and catalog available. Open **Diagnostics** to inspect real-time browser measurements. The model uses CPU inference, one pose, no segmentation, and adapts down from 480×360/8 FPS to 320×240/5 FPS when repeated inference durations are slow. Those values are target settings, not measured performance guarantees.
 
+### Pose worker lifecycle
+
+The worker moves through idle, initializing, ready/failed, disposing, and disposed states. A dispose request prevents new initialization and inference immediately. If MediaPipe initialization is pending, the worker waits for it to settle; a model created after the request is retained only long enough to close it. The worker posts its `disposed` acknowledgment after resource cleanup and closes its worker scope afterward. Repeated disposal shares the same cleanup operation. The main-thread `PoseTracker.ready` promise rejects promptly when tracking is canceled, while `dispose()` waits for the worker acknowledgment (or a worker failure) before terminating it. Canceled hook effects ignore late initialization failures and stale messages.
+
+Frontend regression tests exercise deferred model creation during disposal, normal initialization/inference, initialization failure, repeated disposal, messages after disposal, disposal before initialization, and rapid enable/disable retry. They complement the hook, tracker, camera, and coordinate mapping tests; they do not replace checking camera behavior on the target Windows device.
+
 ## Start the backend
 Open a second PowerShell terminal:
 ~~~powershell

@@ -178,6 +178,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
         };
         frameHandle = requestAnimationFrame((time) => void schedule(time));
       } catch (error) {
+        if (cancelled) return;
         activeRef.current = false;
         setState("error");
         setMessage(error instanceof Error ? error.message : "Pose model initialization failed. Install the local model, then retry.");

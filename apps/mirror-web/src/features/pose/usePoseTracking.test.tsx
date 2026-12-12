@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NormalizedLandmark, PoseWorkerMessage } from "./poseTypes";
 
 const mocks = vi.hoisted(() => ({
-  trackers: [] as Array<{ emit: (data: PoseWorkerMessage) => void; crash: () => void; messageError: () => void; postFrame: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+  trackers: [] as Array<{ emit: (data: PoseWorkerMessage) => void; crash: () => void; messageError: () => void; postFrame: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; resolveReady: () => void }>,
   readyError: "", constructorError: "", holdDisposals: false, pendingDisposals: [] as Array<() => void>,
+  pendingReady: false,
 }));
 vi.mock("./PoseTracker", () => ({
   PoseTracker: class {
@@ -16,12 +17,23 @@ vi.mock("./PoseTracker", () => ({
       },
       removeEventListener: (name: string, callback: EventListenerOrEventListenerObject) => this.listeners.get(name)?.delete(callback as (event: Event) => void),
     } as unknown as Worker;
-    ready = mocks.readyError ? Promise.reject(new Error(mocks.readyError)) : Promise.resolve();
+    ready: Promise<void>;
+    resolveReady: () => void = () => undefined;
+    rejectReady: (error: Error) => void = () => undefined;
     postFrame = vi.fn();
-    dispose = vi.fn(() => mocks.holdDisposals
-      ? new Promise<void>((resolve) => mocks.pendingDisposals.push(resolve))
-      : Promise.resolve());
+    dispose = vi.fn(() => {
+      this.rejectReady(new Error("Pose tracker was disposed before initialization completed."));
+      return mocks.holdDisposals
+        ? new Promise<void>((resolve) => mocks.pendingDisposals.push(resolve))
+        : Promise.resolve();
+    });
     constructor() {
+      if (mocks.pendingReady) {
+        this.ready = new Promise<void>((resolve, reject) => {
+          this.resolveReady = resolve;
+          this.rejectReady = reject;
+        });
+      } else this.ready = mocks.readyError ? Promise.reject(new Error(mocks.readyError)) : Promise.resolve();
       if (mocks.constructorError) {
         const message = mocks.constructorError;
         mocks.constructorError = "";
@@ -33,6 +45,7 @@ vi.mock("./PoseTracker", () => ({
         messageError: () => this.listeners.get("messageerror")?.forEach((listener) => listener(new Event("messageerror"))),
         postFrame: this.postFrame,
         dispose: this.dispose,
+        resolveReady: this.resolveReady,
       });
     }
   },
@@ -58,6 +71,7 @@ describe("usePoseTracking", () => {
     mocks.constructorError = "";
     mocks.holdDisposals = false;
     mocks.pendingDisposals.length = 0;
+    mocks.pendingReady = false;
     rafCallbacks = [];
     vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => { rafCallbacks.push(callback); return rafCallbacks.length; }));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
@@ -173,6 +187,30 @@ describe("usePoseTracking", () => {
     await waitFor(() => expect(result.result.current.state).toBe("ready"));
     expect(mocks.trackers[1]).not.toBe(original);
     mocks.holdDisposals = false;
+    result.unmount();
+  });
+
+  it("cancels initialization before disabling and ignores stale messages after a rapid retry", async () => {
+    mocks.pendingReady = true;
+    const videoRef = { current: document.createElement("video") };
+    const result = renderHook(() => usePoseTracking(videoRef, true));
+    act(() => result.result.current.setEnabled(true));
+    await waitFor(() => expect(mocks.trackers).toHaveLength(1));
+    const oldTracker = mocks.trackers[0];
+
+    act(() => result.result.current.setEnabled(false));
+    await waitFor(() => expect(result.result.current.state).toBe("disabled"));
+    await waitFor(() => expect(oldTracker.dispose).toHaveBeenCalledOnce());
+
+    mocks.pendingReady = false;
+    act(() => result.result.current.setEnabled(true));
+    await waitFor(() => expect(mocks.trackers).toHaveLength(2));
+    await waitFor(() => expect(result.result.current.state).toBe("ready"));
+    act(() => oldTracker.emit({ type: "ready" }));
+    act(() => oldTracker.emit({ type: "result", payload: { landmarks: pose(), inferenceMs: 4, timestamp: 1 } }));
+    expect(result.result.current.landmarks).toBeNull();
+    act(() => mocks.trackers[1].emit({ type: "result", payload: { landmarks: pose(), inferenceMs: 4, timestamp: 2 } }));
+    expect(result.result.current.state).toBe("tracking");
     result.unmount();
   });
 

@@ -89,6 +89,8 @@ GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/
 
 Sprint 2 pose tracking is implemented; virtual garment rendering remains a Sprint 3 feature. GitHub Actions run [#7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) passed both frontend and backend jobs for commit `a55a462` (51 frontend tests, typecheck, build, backend pytest, and Ruff). The user reports successful brief-occlusion recovery and desktop/narrow viewport benchmark checks, with inference reported at 32–69 ms. Full benchmark metadata and FPS/skipped-frame measurements are still missing; see [the development guide](docs/DEVELOPMENT.md). Do not treat configured FPS targets or the two earlier live snapshots as sustained results.
 
+Pose worker shutdown now waits for asynchronous model initialization to settle, closes any late-created model before acknowledging disposal, and ignores stale startup/inference messages. Deterministic regression tests cover initialization/disposal races, initialization failure, repeated disposal, post-disposal messages, and rapid tracking cancellation/retry. The sustained performance benchmark remains pending.
+
 ## Limitations and roadmap
 
 The catalog is static synthetic data. Pose tracking draws landmarks only; there is no virtual try-on rendering. Cart data is in memory and there is no checkout or payment. No RFID reader or tag integration is implemented. These are intentionally deferred; see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

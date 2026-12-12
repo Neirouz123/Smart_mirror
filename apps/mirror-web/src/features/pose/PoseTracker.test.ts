@@ -73,4 +73,28 @@ describe("PoseTracker worker lifecycle", () => {
     expect(bitmap.close).toHaveBeenCalledOnce();
     expect(worker.postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: "frame" }), expect.anything());
   });
+
+  it("settles pending readiness when disposed and waits for the worker cleanup acknowledgment", async () => {
+    const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
+    const worker = {
+      addEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => {
+        const current = listeners.get(type) ?? new Set(); current.add(listener); listeners.set(type, current);
+      }),
+      removeEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => listeners.get(type)?.delete(listener)),
+      postMessage: vi.fn(),
+      terminate: vi.fn(),
+    } as unknown as Worker;
+    const tracker = new PoseTracker(() => worker);
+    const readiness = expect(tracker.ready).rejects.toThrow("disposed before initialization");
+    const disposal = tracker.dispose();
+    await readiness;
+    await Promise.resolve();
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    listeners.get("message")?.forEach((listener) => {
+      if (typeof listener === "function") listener({ data: { type: "disposed" } } as MessageEvent);
+    });
+    await disposal;
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
 });
