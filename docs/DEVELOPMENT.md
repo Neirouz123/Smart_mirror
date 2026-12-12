@@ -85,6 +85,8 @@ ruff check .
 5. Filter the catalog, select different products, choose color and size, add the same variant twice, adjust quantity, remove a line, and confirm the subtotal updates.
 6. Resize to a narrow mobile viewport and confirm the camera view and catalog remain usable.
 
+The automated camera checks use mocked browser media APIs and do not replace checking the actual webcam. The acceptance review on 2026-12-12 did not grant camera access or complete a visual narrow-viewport pass. Record those as manual checks before closing Sprint 1 issue #2.
+
 Camera frames stay in the browser and are not sent to the API or stored by the app. Camera access requires localhost or another secure browser context.
 
 ## Resource guidance

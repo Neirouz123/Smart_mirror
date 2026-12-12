@@ -16,6 +16,7 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
   const streamRef = useRef<MediaStream | null>(null);
   const startingRef = useRef(false);
   const mountedRef = useRef(true);
+  const visibilityVersion = useRef(0);
 
   const stop = useCallback(() => {
     const stream = streamRef.current;
@@ -27,6 +28,7 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
 
   const start = useCallback(async () => {
     if (startingRef.current || streamRef.current) return;
+    const startVisibilityVersion = visibilityVersion.current;
     startingRef.current = true;
     setState({ status: "starting", message: "" });
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -37,7 +39,7 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
     let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-      if (!mountedRef.current || !videoRef.current || document.visibilityState === "hidden") {
+      if (!mountedRef.current || !videoRef.current || document.visibilityState === "hidden" || visibilityVersion.current !== startVisibilityVersion) {
         stream.getTracks().forEach((track) => track.stop());
         if (mountedRef.current) setState({ status: "off", message: "" });
         return;
@@ -55,15 +57,23 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
       await video.play();
       if (mountedRef.current && streamRef.current === stream) setState({ status: "active", message: "" });
     } catch (error) {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (streamRef.current === stream) streamRef.current = null;
-      if (mountedRef.current) setState({ status: "error", message: errorMessage(error) });
+      const ownsStream = stream !== null && streamRef.current === stream;
+      if (ownsStream && stream) {
+        streamRef.current = null;
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      if (mountedRef.current && (stream === null || ownsStream)) setState({ status: "error", message: errorMessage(error) });
     } finally { startingRef.current = false; }
   }, [videoRef]);
 
   useEffect(() => {
     mountedRef.current = true;
-    const onVisibility = () => { if (document.visibilityState === "hidden" && streamRef.current) stop(); };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        visibilityVersion.current += 1;
+        if (streamRef.current) stop();
+      }
+    };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       mountedRef.current = false;

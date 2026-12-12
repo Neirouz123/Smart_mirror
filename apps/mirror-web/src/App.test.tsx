@@ -31,6 +31,12 @@ describe("SmartFit customer experience", () => {
     expect(screen.getByText("Your bag is waiting for something good.")).toBeInTheDocument();
   });
 
+  it("shows the health service as offline when its request fails", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
+    render(<App />);
+    await waitFor(() => expect(document.querySelector(".system-status")).toHaveTextContent("offline"));
+  });
+
   it("filters by category and updates product details", async () => {
     const user = userEvent.setup(); render(<App />);
     await user.click(screen.getByRole("button", { name: "Bottoms" }));
@@ -88,7 +94,7 @@ describe("SmartFit customer experience", () => {
     expect(screen.getByRole("button", { name: /Try camera again/ })).toBeEnabled();
   });
 
-  it("handles a disconnected camera and releases tracks on unmount", async () => {
+  it("handles a disconnected camera and clears the preview", async () => {
     const user = userEvent.setup(); const view = render(<App />);
     await user.click(screen.getByRole("button", { name: /Start camera/ }));
     await waitFor(() => expect(tracks).toHaveLength(1));

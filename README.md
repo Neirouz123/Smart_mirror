@@ -79,6 +79,10 @@ ruff check .
 
 CI runs these checks on GitHub Actions. A successful local run does not imply a remote CI run.
 
+## Acceptance review status
+
+GitHub Actions run [#3](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124) passed both jobs for implementation commit `1bfc40d`. The later acceptance-review fixes have passed locally (TypeScript, 22 frontend tests, production build, pytest, and Ruff); their own CI run must pass before they are marked CI-verified. A real webcam walkthrough and a visual narrow-viewport check have not been completed, so Sprint 1 has not been finally accepted and issue #2 remains open.
+
 ## Limitations and roadmap
 
 The catalog is static synthetic data. Camera video is only a mirrored preview; there is no virtual try-on rendering. Cart data is in memory and there is no checkout or payment. No RFID reader or tag integration is implemented. These are intentionally deferred; see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

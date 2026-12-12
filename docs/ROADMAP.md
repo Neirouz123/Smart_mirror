@@ -15,7 +15,7 @@ Sprint length is a planning assumption (roughly 1–2 weeks for a solo developer
 **GitHub:** [Issue #1](https://github.com/Neirouz123/Smart_mirror/issues/1)
 
 ## Sprint 1 — Smart mirror UI and camera lifecycle
-**Status:** implemented locally; frontend checks run locally. Remote CI has not been checked.
+**Status:** implementation commit `1bfc40d` passed [GitHub Actions run #3](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124). Acceptance-review fixes pass locally (22 frontend tests, typecheck/build, pytest, Ruff); CI for the review commit and manual webcam/narrow-viewport checks remain outstanding. Do not mark Sprint 1 accepted or close issue #2 until those checks are complete.
 **Goal:** customer-facing mirror and catalog flow.
 **Milestones:** responsive mirror; explicit camera start/stop and recovery; typed synthetic products with size/color/stock; category filtering and selection; variant-aware bag; health status; automated frontend tests.
 **Acceptance:** camera tracks released on stop/unmount; permission/missing/busy/disconnect states handled; stock-aware catalog/cart work; API status visible; no video upload/storage; usable at laptop and narrow viewport. Physical RFID and virtual try-on remain later work.
