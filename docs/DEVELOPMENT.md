@@ -102,8 +102,7 @@ The user confirmed pose tracking works, landmarks align at desktop and narrow vi
 
 ### Still outstanding
 
-- Explicit brief-torso-occlusion check with recovery.
-- Sustained benchmark with exact device/browser/viewport metadata, followed by a successful Actions run for the finalized commit.
+- Complete benchmark record: laptop/CPU/RAM, Windows build, browser/version, exact desktop and narrow viewport dimensions, per-interval inference FPS, browser animation FPS, skipped-frame counts, and adaptive profile were not recorded. The user reports inference stayed between 32 and 69 ms during the desktop and narrow viewport runs.
 
 ### Individual live diagnostics snapshots — 2026-12-12
 
@@ -148,6 +147,10 @@ Values transcribed from the user's camera-session video. These are individual sn
 | Narrow | 5 min |  |  |  |  |  |  |
 
 Do not use configured target FPS as a measured result or infer sustained performance from the two snapshots above.
+
+### User-reported viewport benchmark follow-up — 2026-12-12
+
+The user reports that the brief torso-occlusion/recovery check passed and that the desktop and narrow viewport benchmark checks both worked. Inference duration was reported in the 32–69 ms range. This is a user-reported range only: no per-viewport breakdown, minute-by-minute readings, FPS, skipped-frame counts, adaptive profile, or device/browser metadata were supplied. Keep the benchmark acceptance item open until those fields are measured and recorded.
 
 ## Resource guidance
 - Run frontend and backend only during early milestones.

@@ -87,7 +87,7 @@ CI runs these checks on GitHub Actions. A successful local run does not imply a 
 
 GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/49002319441) passed both jobs for acceptance-review commit `de39b26`. Frontend checks passed (typecheck, 22 tests, production build); backend checks passed (pytest, Ruff). The user confirmed that webcam operation and the narrow viewport walkthrough work. Sprint 1 acceptance is complete.
 
-Sprint 2 pose tracking is implemented; virtual garment rendering remains a Sprint 3 feature. GitHub Actions run [#7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) passed both frontend and backend jobs for commit `a55a462` (51 frontend tests, typecheck, build, backend pytest, and Ruff). See [the development guide](docs/DEVELOPMENT.md) for user-confirmed manual checks and benchmark records. A sustained device benchmark and explicit brief-occlusion check are still outstanding; do not treat configured FPS targets or the two live snapshots as sustained results.
+Sprint 2 pose tracking is implemented; virtual garment rendering remains a Sprint 3 feature. GitHub Actions run [#7](https://github.com/Neirouz123/Smart_mirror/actions/runs/49028698592) passed both frontend and backend jobs for commit `a55a462` (51 frontend tests, typecheck, build, backend pytest, and Ruff). The user reports successful brief-occlusion recovery and desktop/narrow viewport benchmark checks, with inference reported at 32–69 ms. Full benchmark metadata and FPS/skipped-frame measurements are still missing; see [the development guide](docs/DEVELOPMENT.md). Do not treat configured FPS targets or the two earlier live snapshots as sustained results.
 
 ## Limitations and roadmap
 
