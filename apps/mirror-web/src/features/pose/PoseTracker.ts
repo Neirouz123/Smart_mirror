@@ -8,6 +8,7 @@ export class PoseTracker {
   private disposed = false;
   private readyResolve: (() => void) | null = null;
   private readyReject: ((error: Error) => void) | null = null;
+  private disposalPromise: Promise<void> | null = null;
   readonly ready: Promise<void>;
   constructor(factory: PoseWorkerFactory = createPoseWorker) {
     this.worker = factory();
@@ -26,12 +27,12 @@ export class PoseTracker {
     this.worker.postMessage({ type: "frame", bitmap, timestamp }, [bitmap]);
   }
   dispose(): Promise<void> {
-    if (this.disposed) return Promise.resolve();
+    if (this.disposalPromise) return this.disposalPromise;
     this.disposed = true;
     const worker = this.worker;
     worker.removeEventListener("message", this.onMessage);
     worker.removeEventListener("error", this.onError);
-    return new Promise((resolve) => {
+    this.disposalPromise = new Promise((resolve) => {
       const timeout = window.setTimeout(() => { worker.terminate(); resolve(); }, 500);
       const onDisposed = (event: MessageEvent<PoseWorkerMessage>) => {
         if (event.data.type !== "disposed") return;
@@ -42,5 +43,6 @@ export class PoseTracker {
       try { worker.postMessage({ type: "dispose" }); }
       catch { window.clearTimeout(timeout); worker.terminate(); resolve(); }
     });
+    return this.disposalPromise;
   }
 }

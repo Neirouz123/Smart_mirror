@@ -26,8 +26,9 @@ describe("PoseTracker worker lifecycle", () => {
     const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
     tracker.postFrame(bitmap, 10);
     expect(worker.postMessage).toHaveBeenCalledWith({ type: "frame", bitmap, timestamp: 10 }, [bitmap]);
-    await tracker.dispose();
-    await tracker.dispose();
+    const disposal = tracker.dispose();
+    expect(tracker.dispose()).toBe(disposal);
+    await disposal;
     expect(worker.postMessage).toHaveBeenCalledWith({ type: "dispose" });
     expect(worker.terminate).toHaveBeenCalledOnce();
   });

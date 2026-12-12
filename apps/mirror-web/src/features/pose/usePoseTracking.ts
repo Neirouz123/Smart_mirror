@@ -12,6 +12,16 @@ const emptyMetrics: PoseMetrics = {
 };
 // StrictMode remounts and camera toggles share this chain to prevent overlapping model workers.
 let disposalChain: Promise<void> = Promise.resolve();
+const trackerDisposals = new WeakMap<PoseTracker, Promise<void>>();
+
+function queueTrackerDisposal(tracker: PoseTracker): Promise<void> {
+  const existing = trackerDisposals.get(tracker);
+  if (existing) return existing;
+  const disposal = disposalChain.then(() => tracker.dispose());
+  disposalChain = disposal.catch(() => undefined);
+  trackerDisposals.set(tracker, disposalChain);
+  return disposalChain;
+}
 
 export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, cameraActive: boolean) {
   const [enabled, setEnabled] = useState(false);
@@ -54,6 +64,28 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
       metricsRef.current = next;
       setMetrics(next);
     };
+    const removeWorkerListeners = (instance: PoseTracker) => {
+      instance.worker.removeEventListener("message", onMessage);
+      instance.worker.removeEventListener("error", onWorkerError);
+      instance.worker.removeEventListener("messageerror", onWorkerMessageError);
+    };
+    const failWorker = (errorMessage: string) => {
+      if (cancelled) return;
+      lastState = "error";
+      activeRef.current = false;
+      setState("error");
+      setLandmarks(null);
+      setMessage(errorMessage);
+      if (tracker) {
+        removeWorkerListeners(tracker);
+        void queueTrackerDisposal(tracker);
+      }
+    };
+    const onWorkerError = (event: Event) => {
+      const error = event as ErrorEvent;
+      failWorker(error.message || "Pose worker stopped unexpectedly. Disable tracking and retry.");
+    };
+    const onWorkerMessageError = () => failWorker("Pose worker sent an unreadable message. Disable tracking and retry.");
     const onMessage = (event: MessageEvent<PoseWorkerMessage>) => {
       if (cancelled || !activeRef.current) return;
       if (event.data.type === "ready") {
@@ -62,11 +94,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
         return;
       }
       if (event.data.type === "error") {
-        lastState = "error";
-        activeRef.current = false;
-        setState("error");
-        setLandmarks(null);
-        setMessage(event.data.message ?? "Pose tracking failed. Check the local model setup and try again.");
+        failWorker(event.data.message ?? "Pose tracking failed. Disable tracking and retry.");
         return;
       }
       const result = event.data.payload;
@@ -112,6 +140,8 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
       try {
         tracker = new PoseTracker();
         tracker.worker.addEventListener("message", onMessage);
+        tracker.worker.addEventListener("error", onWorkerError);
+        tracker.worker.addEventListener("messageerror", onWorkerMessageError);
         await tracker.ready;
         if (cancelled) return;
         activeRef.current = true;
@@ -152,9 +182,8 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
         setState("error");
         setMessage(error instanceof Error ? error.message : "Pose model initialization failed. Install the local model, then retry.");
         if (tracker) {
-          tracker.worker.removeEventListener("message", onMessage);
-          disposalChain = tracker.dispose();
-          await disposalChain;
+          removeWorkerListeners(tracker);
+          await queueTrackerDisposal(tracker);
         }
       }
     };
@@ -165,8 +194,8 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
       window.cancelAnimationFrame(frameHandle);
       window.clearTimeout(noPoseTimer);
       if (tracker) {
-        tracker.worker.removeEventListener("message", onMessage);
-        disposalChain = disposalChain.then(() => tracker?.dispose()).then(() => undefined);
+        removeWorkerListeners(tracker);
+        void queueTrackerDisposal(tracker);
       }
     };
   }, [cameraActive, enabled, videoRef]);

@@ -2,19 +2,26 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NormalizedLandmark, PoseWorkerMessage } from "./poseTypes";
 
-const mocks = vi.hoisted(() => ({ trackers: [] as Array<{ emit: (data: PoseWorkerMessage) => void; dispose: ReturnType<typeof vi.fn> }>, readyError: "" }));
+const mocks = vi.hoisted(() => ({ trackers: [] as Array<{ emit: (data: PoseWorkerMessage) => void; crash: () => void; dispose: ReturnType<typeof vi.fn> }>, readyError: "" }));
 vi.mock("./PoseTracker", () => ({
   PoseTracker: class {
-    listeners = new Set<(event: MessageEvent<PoseWorkerMessage>) => void>();
+    listeners = new Map<string, Set<(event: Event) => void>>();
     worker = {
-      addEventListener: (_name: string, callback: EventListenerOrEventListenerObject) => this.listeners.add(callback as (event: MessageEvent<PoseWorkerMessage>) => void),
-      removeEventListener: (_name: string, callback: EventListenerOrEventListenerObject) => this.listeners.delete(callback as (event: MessageEvent<PoseWorkerMessage>) => void),
+      addEventListener: (name: string, callback: EventListenerOrEventListenerObject) => {
+        const listeners = this.listeners.get(name) ?? new Set();
+        listeners.add(callback as (event: Event) => void); this.listeners.set(name, listeners);
+      },
+      removeEventListener: (name: string, callback: EventListenerOrEventListenerObject) => this.listeners.get(name)?.delete(callback as (event: Event) => void),
     } as unknown as Worker;
     ready = mocks.readyError ? Promise.reject(new Error(mocks.readyError)) : Promise.resolve();
     postFrame = vi.fn();
     dispose = vi.fn(async () => undefined);
     constructor() {
-      mocks.trackers.push({ emit: (data) => this.listeners.forEach((listener) => listener({ data } as MessageEvent<PoseWorkerMessage>)), dispose: this.dispose });
+      mocks.trackers.push({
+        emit: (data) => this.listeners.get("message")?.forEach((listener) => listener({ data } as MessageEvent<PoseWorkerMessage>)),
+        crash: () => this.listeners.get("error")?.forEach((listener) => listener({ message: "worker crashed" } as ErrorEvent)),
+        dispose: this.dispose,
+      });
     }
   },
 }));
@@ -80,5 +87,25 @@ describe("usePoseTracking", () => {
     const videoRef = { current: document.createElement("video") };
     renderHook(() => usePoseTracking(videoRef, true));
     expect(mocks.trackers).toHaveLength(0);
+  });
+
+  it("disposes a runtime-failed worker and creates a fresh worker after retry", async () => {
+    const videoRef = { current: document.createElement("video") };
+    const result = renderHook(() => usePoseTracking(videoRef, true));
+    act(() => result.result.current.setEnabled(true));
+    await waitFor(() => expect(result.result.current.state).toBe("ready"));
+
+    const failedTracker = mocks.trackers[0];
+    act(() => failedTracker.crash());
+    await waitFor(() => expect(result.result.current.state).toBe("error"));
+    await waitFor(() => expect(failedTracker.dispose).toHaveBeenCalledOnce());
+
+    act(() => result.result.current.setEnabled(false));
+    await waitFor(() => expect(result.result.current.state).toBe("disabled"));
+    act(() => result.result.current.setEnabled(true));
+    await waitFor(() => expect(mocks.trackers).toHaveLength(2));
+    await waitFor(() => expect(result.result.current.state).toBe("ready"));
+    expect(mocks.trackers[1]).not.toBe(failedTracker);
+    result.unmount();
   });
 });

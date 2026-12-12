@@ -17,12 +17,21 @@ describe("pose coordinate and confidence helpers", () => {
     expect(classifyLandmarks(goodPose())).toBe("reliable");
   });
 
-  it("maps normalized points through cover-crop and the preview mirror", () => {
-    expect(mapLandmarkToCanvas({ x: 0, y: 0 }, 640, 480, 640, 480)).toEqual({ x: 640, y: 0 });
-    expect(mapLandmarkToCanvas({ x: 1, y: 1 }, 640, 480, 640, 480)).toEqual({ x: 0, y: 480 });
-    const cropped = mapLandmarkToCanvas({ x: 0, y: 0.5 }, 640, 480, 300, 450, true);
-    expect(cropped?.x).toBe(450);
-    expect(cropped?.y).toBe(225);
+  it("maps the same-aspect preview without stretching and mirrors its x coordinate", () => {
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.75 }, 640, 480, 320, 240, false)).toEqual({ x: 80, y: 180 });
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.75 }, 640, 480, 320, 240, true)).toEqual({ x: 240, y: 180 });
+  });
+
+  it("applies object-fit:cover horizontal cropping for a portrait preview", () => {
+    // 4:3 video in a 2:3 canvas scales to 600×450 and crops 150 px from each side.
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.5 }, 640, 480, 300, 450, false)).toEqual({ x: 0, y: 225 });
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.5 }, 640, 480, 300, 450, true)).toEqual({ x: 300, y: 225 });
+  });
+
+  it("applies object-fit:cover vertical cropping for a wide landscape preview", () => {
+    // 4:3 video in a 16:9 canvas scales to 800×600 and crops 75 px top and bottom.
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.25 }, 640, 480, 800, 450, false)).toEqual({ x: 200, y: 75 });
+    expect(mapLandmarkToCanvas({ x: 0.25, y: 0.25 }, 640, 480, 800, 450, true)).toEqual({ x: 600, y: 75 });
   });
 
   it("returns null for zero-sized or malformed dimensions", () => {

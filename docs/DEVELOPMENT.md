@@ -108,16 +108,17 @@ The user manually confirmed pose tracking works, landmark alignment at desktop a
 
 Values transcribed from the user's video of the diagnostics panel while camera video and pose tracking were active (the attached frame shows this live sample):
 
-| Measurement | Observed value |
-|---|---:|
 | Sample | Inference | Inference rate | Browser animation | Skipped frames | Last pose | Input / target | Profile |
 |---|---:|---:|---:|---:|---:|---|---|
 | 1 | 40.1 ms | 7.8 FPS | 60.1 FPS | 3 | 0.3 s ago | 480×360 / 8 FPS | Standard |
 | 2 | 68.4 ms | 7.1 FPS | 60.1 FPS | 1 | 0.2 s ago | 480×360 / 8 FPS | Standard |
-| Device / OS / browser version | Not provided |  |  |  |  |  |  |
-| Device / OS / browser version | Not provided |
+| Exact device model / browser version | Not provided |  |  |  |  |  |  |
+| CSS viewport size | Not provided |  |  |  |  |  |  |
+| Project target OS / memory / GPU class | Windows 11 / 8 GB / integrated graphics |  |  |  |  |  |  |
 
-These are live readings from the user's running camera session, not fabricated or simulated values. The two supplied frames show variation over the session, but do not establish sustained performance or a statistical summary. Device/browser metadata and a longer stable-run sample are still needed for a reproducible benchmark.
+These are live readings from the user's running camera session, not fabricated or simulated values. The two supplied frames show variation over the session, but do not establish sustained performance or a statistical summary. Exact device/browser metadata, CSS viewport size, and a longer stable-run sample are still needed for a reproducible benchmark.
+
+For the remaining sustained check, warm up tracking for 60 seconds, then keep the camera and pose tracker running for 5 minutes at a fixed viewport. Record inference duration/rate, browser animation rate, and cumulative skipped frames at the start and once per minute; record the increase in skipped frames for each interval. Include the exact device model, Windows version, browser/version, viewport size, input resolution/target FPS, and adaptive profile. Repeat separately at desktop and narrow viewport if both are target configurations. Do not treat the configured target FPS as measured performance.
 
 ## Resource guidance
 - Run frontend and backend only during early milestones.

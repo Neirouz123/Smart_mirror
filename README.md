@@ -10,7 +10,7 @@ SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprin
 - Explicitly start/stop a 640×480 camera preview. Permission, missing/busy device, disconnection, hidden-tab, and cleanup states are handled.
 - Opt-in pose tracking runs MediaPipe Pose Landmarker in a dedicated worker, using the locally hosted Lite model and WASM. It shows 33 landmarks, confidence/no-pose/error states, and timing/FPS diagnostics.
 - Local FastAPI health endpoint at `/api/health`.
-- Frontend unit and interaction tests. RFID, body tracking, AR overlays, checkout, persistence, and staff assistance are not implemented.
+- Frontend unit and interaction tests. Pose tracking is implemented; RFID, AR garment overlays, checkout, persistence, and staff assistance are not implemented.
 
 Camera video and derived landmarks stay in the browser; the app does not record, upload, or store frames or landmarks. MediaPipe Tasks may send usage/performance telemetry to Google; see its [privacy notice](https://developers.google.com/mediapipe/solutions/vision/pose_landmarker/web_js#usage_tracking). The application itself does not make network requests for inference after setup. No physical RFID reader or tags are available or required. Catalog stock and products are synthetic demo data.
 
@@ -87,7 +87,7 @@ CI runs these checks on GitHub Actions. A successful local run does not imply a 
 
 GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124) passed both jobs for acceptance-review commit `de39b26`. Frontend checks passed (typecheck, 22 tests, production build); backend checks passed (pytest, Ruff). The user confirmed that webcam operation and the narrow viewport walkthrough work. Sprint 1 acceptance is complete.
 
-Sprint 2 implementation is in progress. The local frontend typecheck, 35 unit tests, and production build pass. The user manually confirmed camera pose tracking, landmark alignment at desktop and narrow widths, leaving/re-entering the frame, camera stop/restart while tracking, touch interactions, and camera access checks on 2026-12-12. Two user-provided video frames showed live diagnostics at 480×360 and an 8 FPS target: 40.1 ms / 7.8 inference FPS / 3 skipped frames, then 68.4 ms / 7.1 inference FPS / 1 skipped frame; browser animation was 60.1 FPS and profile standard in both. Device/browser metadata and a sustained benchmark are not recorded yet. A clean `npm ci` attempt is blocked on this Windows machine by `EPERM` while npm tries to unlink `node_modules/@esbuild/.../esbuild.exe`; `npm install` restored the dependency tree and the checks passed afterward. No Sprint 2 GitHub Actions run has been verified. Do not treat configured FPS thresholds as benchmark results.
+Sprint 2 implementation is in progress. See [the development guide](docs/DEVELOPMENT.md) for manual verification and benchmark records. Exact device model/browser metadata and a sustained benchmark are not recorded yet; the project target is Windows 11, 8 GB RAM, integrated graphics. A clean `npm ci` attempt is blocked on this Windows machine by `EPERM` while npm tries to unlink `node_modules/@esbuild/.../esbuild.exe`; `npm install` restored the dependency tree and the checks passed afterward. No Sprint 2 GitHub Actions run has been verified. Do not treat configured FPS thresholds as benchmark results.
 
 ## Limitations and roadmap
 
