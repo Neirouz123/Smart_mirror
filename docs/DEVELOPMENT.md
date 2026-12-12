@@ -25,7 +25,7 @@ code .
 Open a PowerShell terminal at the repository root:
 ~~~powershell
 cd apps/mirror-web
-npm install
+npm ci
 npm run dev
 ~~~
 
@@ -33,6 +33,8 @@ Open http://127.0.0.1:5173. The Vite development server proxies `/api` requests 
 
 Production build check:
 ~~~powershell
+npm run typecheck
+npm test
 npm run build
 ~~~
 
@@ -66,12 +68,24 @@ Run Python lint checks:
 ruff check .
 ~~~
 
-## Sprint 0 verification
-1. Start the API and confirm `/api/health` returns HTTP 200 with `"status": "healthy"`.
-2. Start the Vite app and open the local URL.
-3. Confirm the header reports API online.
-4. Run `npm run build` in `apps/mirror-web`.
-5. Run `python -m pytest` in `services/api`.
+## Sprint 1 verification status
+The local source includes Sprint 1 catalog, cart, and camera functionality. Run the checks above to verify the current checkout. CI verification is reported separately by the GitHub Actions run and must not be inferred from local checks.
+
+Backend validation from `services/api`:
+~~~powershell
+python -m pytest
+ruff check .
+~~~
+
+## Sprint 1 mirror walkthrough
+1. Start the API and frontend using the commands above; confirm the header reports API online (or offline if the API is stopped).
+2. Select **Start camera** and allow access when the browser asks. Confirm the preview appears; the preview element is mirrored by CSS.
+3. Stop the camera and confirm its indicator changes to off. Navigate away while the camera is on and confirm the browser camera indicator turns off.
+4. Deny camera access, then try again after allowing it. Also check the missing-camera message on a device without a camera.
+5. Filter the catalog, select different products, choose color and size, add the same variant twice, adjust quantity, remove a line, and confirm the subtotal updates.
+6. Resize to a narrow mobile viewport and confirm the camera view and catalog remain usable.
+
+Camera frames stay in the browser and are not sent to the API or stored by the app. Camera access requires localhost or another secure browser context.
 
 ## Resource guidance
 - Run frontend and backend only during early milestones.

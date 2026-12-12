@@ -1,77 +1,86 @@
 # SmartFit — Smart Retail Fitting Room
 
-SmartFit is a business-oriented smart fitting-room platform for clothing retailers. It combines a live camera experience, real-time AR garment overlays, RFID-assisted product identification, a touch-friendly catalog, and retailer operations.
+SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 delivers a responsive customer interface with a private browser camera preview, synthetic clothing catalog, size/color/stock selection, and a variant-aware shopping bag.
 
-**Current stage:** Sprint 0 implementation — React mirror shell and FastAPI health service scaffolded.  
-**Development constraints:** Windows 11, 8 GB RAM, integrated graphics, browser + local backend, free/open-source tools. Architecture is designed to evolve when sponsor-funded hardware and infrastructure become available.
+## Current features
 
-## Customer journey
-1. Customer starts a private fitting-room session.
-2. Customer sees a live mirrored camera feed.
-3. Garments are selected through RFID or the on-screen catalog.
-4. Selected garments are rendered as real-time AR overlays.
-5. Customer changes products/variants, builds an outfit, and uses a shopping bag.
-6. Customer can request staff assistance.
+- Browse four synthetic products with local embedded thumbnails.
+- Filter by tops, bottoms, and outerwear; select product, color, and available size.
+- Add variants to a bag, adjust quantities within stock, remove lines, and view subtotal.
+- Explicitly start/stop a 640×480 camera preview. Permission, missing/busy device, disconnection, hidden-tab, and cleanup states are handled.
+- Local FastAPI health endpoint at `/api/health`.
+- Frontend unit and interaction tests. RFID, body tracking, AR overlays, checkout, persistence, and staff assistance are not implemented.
 
-The first AR implementation is landmark-driven 2D overlay, not photorealistic cloth simulation.
+Camera video stays in the browser; the app does not record, upload, or store frames. No physical RFID reader or tags are available or required. Catalog stock and products are synthetic demo data.
 
-## Stack
-- Customer mirror: React + TypeScript + Vite.
-- Browser vision/rendering: MediaPipe Tasks Vision + Canvas 2D initially.
-- Backend: Python + FastAPI.
-- Events: REST initially, WebSocket for device events.
-- Devices: normalized RFID/presence events; simulator first.
-- Data: synthetic fixtures, then SQLite; PostgreSQL only when deployment needs justify it.
-- Retailer portal: separate application in a later sprint.
+## Technology
 
-## Repository architecture
+- Frontend: React 19, TypeScript strict mode, Vite, CSS, Vitest, React Testing Library.
+- Backend: Python 3.12, FastAPI, Pydantic.
+- Local-only development; no cloud service, paid API, database, Docker, GPU, or RFID hardware required.
+
+## Repository structure
+
 ~~~text
-apps/
-  mirror-web/              Customer-facing smart mirror
-  retailer-dashboard/      B2B portal (later)
-services/
-  api/                     FastAPI backend
-modules/
-  ar-engine/               Pose, tracking, garment assets, rendering
-  recommendations/         Catalog-based recommendations (later)
-device-gateway/
-  contracts/               Normalized device events
-  adapters/                RFID and presence adapters
-  simulator/               Development simulators
-packages/
-  contracts/               Shared API/event types
-  ui/                      Shared UI components when justified
-data/catalog/              Synthetic catalog fixtures
-docs/
-  ARCHITECTURE.md
-  ROADMAP.md
-  DEVELOPMENT.md
-infra/                      Optional deployment assets (later)
+apps/mirror-web/       React fitting-room interface
+services/api/          FastAPI health service and tests
+docs/                  Architecture, roadmap, and Windows development guide
+.github/workflows/     Frontend and backend CI
 ~~~
 
-This is a target structure. Add directories when a sprint needs them; avoid premature scaffolding.
+## Windows setup
 
-## Principles
-- Local-first: no mandatory paid APIs, cloud services, Docker, Redis, or GPU for MVP.
-- Keep camera frames in the browser; do not upload/store video by default.
-- Hide vendor-specific hardware behind device adapters.
-- Benchmark actual FPS, inference time, and interaction latency.
-- Prioritize business validation and a complete customer journey.
-- Deliver a demonstrable increment every sprint.
+Install Node.js 22 LTS, Python 3.12, and Git. From PowerShell:
 
-## Documentation
-- [Architecture](docs/ARCHITECTURE.md)
-- [Sprint roadmap](docs/ROADMAP.md)
-- [Windows development guide](docs/DEVELOPMENT.md)
+~~~powershell
+git clone https://github.com/Neirouz123/Smart_mirror.git
+cd Smart_mirror
+~~~
 
-## GitHub sprint tracking
-- [Sprint 0](https://github.com/Neirouz123/Smart_mirror/issues/1)
-- [Sprint 1](https://github.com/Neirouz123/Smart_mirror/issues/2)
-- [Sprint 2](https://github.com/Neirouz123/Smart_mirror/issues/3)
-- [Sprint 3](https://github.com/Neirouz123/Smart_mirror/issues/4)
-- [Sprint 4](https://github.com/Neirouz123/Smart_mirror/issues/5)
-- [Sprint 5](https://github.com/Neirouz123/Smart_mirror/issues/6)
-- [Sprint 6](https://github.com/Neirouz123/Smart_mirror/issues/7)
-- [Sprint 7](https://github.com/Neirouz123/Smart_mirror/issues/8)
+Frontend (one terminal):
 
-See docs/ROADMAP.md for sprint milestones and acceptance criteria. Sprint 0 now includes the initial runnable frontend and backend scaffolding. See [Local Development Guide](docs/DEVELOPMENT.md) for exact Windows commands.
+~~~powershell
+cd apps/mirror-web
+npm ci
+npm run dev
+~~~
+
+Open http://127.0.0.1:5173. Camera use requires localhost or another secure browser context.
+
+Backend (a second terminal from repository root):
+
+~~~powershell
+cd services/api
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+~~~
+
+API docs: http://127.0.0.1:8000/docs. Health: http://127.0.0.1:8000/api/health.
+
+## Checks
+
+From `apps/mirror-web`:
+
+~~~powershell
+npm run typecheck
+npm test
+npm run build
+~~~
+
+From `services/api` with the virtual environment active:
+
+~~~powershell
+python -m pytest
+ruff check .
+~~~
+
+CI runs these checks on GitHub Actions. A successful local run does not imply a remote CI run.
+
+## Limitations and roadmap
+
+The catalog is static synthetic data. Camera video is only a mirrored preview; there is no virtual try-on rendering. Cart data is in memory and there is no checkout or payment. No RFID reader or tag integration is implemented. These are intentionally deferred; see [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for detailed Windows commands and manual walkthrough.

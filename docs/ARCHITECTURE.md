@@ -98,3 +98,11 @@ Do not introduce Kubernetes, microservices, Redis, paid AI APIs, or a GPU requir
 - **ADR-001 Browser-side vision:** avoids video round trips; client performance must be benchmarked.
 - **ADR-002 Device adapter boundary:** hardware and simulator share normalized event contracts.
 - **ADR-003 Local-first infrastructure:** no mandatory paid/cloud/container/GPU dependency in MVP.
+
+## Sprint 1 implementation
+
+The current mirror app lives in `apps/mirror-web/src`. `catalog.ts` defines typed product variants and synthetic availability; thumbnails are embedded SVG data URIs, so essential catalog images make no external requests. `cart.ts` stores product/variant IDs, quantity, and price in browser memory. The catalog and cart are local demo state, not backed by an API.
+
+`useCamera.ts` owns a single media stream, requests a modest 640×480 user-facing video stream with audio disabled, stops tracks on user action, hidden-tab transition, and unmount, and handles permission/device errors and track termination. Camera processing remains in the browser. The preview is not sent to the FastAPI service.
+
+The only implemented backend route is the local health check. The intended future device event envelope is a contract only; there is no simulator, reader adapter, RFID tag mapping, or physical RFID integration in Sprint 1. No fake physical tag IDs are configured. There is also no pose inference or garment overlay yet.

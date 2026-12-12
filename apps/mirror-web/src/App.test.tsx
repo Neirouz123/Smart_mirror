@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "./App";
+
+const tracks: Array<{ stop: ReturnType<typeof vi.fn>; dispatch: (name: string) => void }> = [];
+function streamMock() {
+  const listeners = new Map<string, () => void>();
+  const track = {
+    stop: vi.fn(),
+    addEventListener: vi.fn((name: string, callback: () => void) => listeners.set(name, callback)),
+    dispatch: (name: string) => listeners.get(name)?.(),
+  };
+  tracks.push(track);
+  return { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
+}
+
+describe("SmartFit customer experience", () => {
+  beforeEach(() => {
+    tracks.length = 0;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: "healthy" }) }));
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockImplementation(async () => streamMock()) } });
+  });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("renders catalog and the empty cart", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "Find your fit." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Relaxed linen shirt/ })).toBeInTheDocument();
+    expect(screen.getByText("Your bag is waiting for something good.")).toBeInTheDocument();
+  });
+
+  it("filters by category and updates product details", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByRole("button", { name: "Bottoms" }));
+    expect(screen.getByRole("button", { name: /Everyday wide trouser/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Relaxed linen shirt/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Everyday wide trouser/ }));
+    expect(screen.getByRole("heading", { name: "Everyday wide trouser" })).toBeInTheDocument();
+  });
+
+  it("updates color and size and adds the selected variant", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByRole("button", { name: /Studio cotton tee/ }));
+    await user.click(screen.getByRole("button", { name: /Sage/ }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Size" }), "L");
+    expect(screen.getByRole("combobox", { name: "Size" })).toHaveValue("L");
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    expect(screen.getByText("Sage · Size L")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Shopping bag").querySelector(".bag-total") as HTMLElement).getByText("$38.00")).toBeInTheDocument();
+  });
+
+  it("disables sold-out sizes and adds repeated variants as quantity", async () => {
+    const user = userEvent.setup(); render(<App />);
+    const size = screen.getByRole("combobox", { name: "Size" });
+    expect(size.querySelector('option[value="XS"]')).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    expect(screen.getByText("2", { selector: ".quantity-control span" })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Shopping bag").querySelector(".bag-total") as HTMLElement).getByText("$136.00")).toBeInTheDocument();
+  });
+
+  it("edits quantities without going below one and removes cart lines", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    await user.click(screen.getByRole("button", { name: "Increase quantity" }));
+    expect(screen.getByText("2", { selector: ".quantity-control span" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Decrease quantity" }));
+    expect(screen.getByText("1", { selector: ".quantity-control span" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove Relaxed linen shirt" }));
+    expect(screen.getByText("Your bag is waiting for something good.")).toBeInTheDocument();
+  });
+
+  it("starts and stops the camera, releasing its track", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByRole("button", { name: /Start camera/ }));
+    await waitFor(() => expect(screen.getByText("Camera is on")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /Stop camera/ }));
+    expect(tracks[0].stop).toHaveBeenCalledOnce();
+  });
+
+  it("reports permission denial with a retry control", async () => {
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
+    const user = userEvent.setup(); render(<App />);
+    await user.click(screen.getByRole("button", { name: /Start camera/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Camera permission was blocked");
+    expect(screen.getByRole("button", { name: /Try camera again/ })).toBeEnabled();
+  });
+
+  it("handles a disconnected camera and releases tracks on unmount", async () => {
+    const user = userEvent.setup(); const view = render(<App />);
+    await user.click(screen.getByRole("button", { name: /Start camera/ }));
+    await waitFor(() => expect(tracks).toHaveLength(1));
+    tracks[0].dispatch("ended");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Camera disconnected");
+    expect((screen.getByLabelText("Mirrored live camera preview") as HTMLVideoElement).srcObject).toBeNull();
+    view.unmount();
+  });
+});
+
