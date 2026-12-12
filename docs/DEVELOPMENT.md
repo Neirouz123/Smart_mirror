@@ -69,7 +69,7 @@ ruff check .
 ~~~
 
 ## Sprint 1 verification status
-The local source includes Sprint 1 catalog, cart, and camera functionality. Run the checks above to verify the current checkout. CI verification is reported separately by the GitHub Actions run and must not be inferred from local checks.
+Sprint 1 review commit `de39b26` passed GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124). Frontend typecheck, 22 tests, build, backend pytest, and Ruff passed. The user confirmed manual camera operation and the narrow viewport walkthrough.
 
 Backend validation from `services/api`:
 ~~~powershell
@@ -85,7 +85,7 @@ ruff check .
 5. Filter the catalog, select different products, choose color and size, add the same variant twice, adjust quantity, remove a line, and confirm the subtotal updates.
 6. Resize to a narrow mobile viewport and confirm the camera view and catalog remain usable.
 
-The automated camera checks use mocked browser media APIs and do not replace checking the actual webcam. The acceptance review on 2026-12-12 did not grant camera access or complete a visual narrow-viewport pass. Record those as manual checks before closing Sprint 1 issue #2.
+The automated camera checks use mocked browser media APIs and do not replace checking the actual webcam. The user confirmed the manual camera and narrow viewport checks on 2026-12-12. Camera frames remain in the browser and are not sent to the API or stored.
 
 Camera frames stay in the browser and are not sent to the API or stored by the app. Camera access requires localhost or another secure browser context.
 

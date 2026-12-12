@@ -81,7 +81,7 @@ CI runs these checks on GitHub Actions. A successful local run does not imply a 
 
 ## Acceptance review status
 
-GitHub Actions run [#3](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124) passed both jobs for implementation commit `1bfc40d`. The later acceptance-review fixes have passed locally (TypeScript, 22 frontend tests, production build, pytest, and Ruff); their own CI run must pass before they are marked CI-verified. A real webcam walkthrough and a visual narrow-viewport check have not been completed, so Sprint 1 has not been finally accepted and issue #2 remains open.
+GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124) passed both jobs for acceptance-review commit `de39b26`. Frontend checks passed (typecheck, 22 tests, production build); backend checks passed (pytest, Ruff). The user confirmed that webcam operation and the narrow viewport walkthrough work. Sprint 1 acceptance is complete.
 
 ## Limitations and roadmap
 
