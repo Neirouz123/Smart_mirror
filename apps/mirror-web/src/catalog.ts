@@ -1,4 +1,5 @@
 export type ProductCategory = "tops" | "bottoms" | "outerwear";
+export const STORE_CURRENCY = "USD" as const;
 
 export type ProductVariant = {
   id: string;
@@ -17,7 +18,7 @@ export type Product = {
   description: string;
   category: ProductCategory;
   price: number;
-  currency: string;
+  currency: typeof STORE_CURRENCY;
   images: { thumbnail: string; garmentOverlay?: string };
   variants: ProductVariant[];
 };

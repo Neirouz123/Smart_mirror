@@ -72,7 +72,9 @@ ruff check .
 ~~~
 
 ## Sprint 1 verification status
-Sprint 1 review commit `de39b26` passed GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/48998621124). Frontend typecheck, 22 tests, build, backend pytest, and Ruff passed. The user confirmed manual camera operation and the narrow viewport walkthrough.
+Sprint 1 review commit `de39b26` passed GitHub Actions run [#4](https://github.com/Neirouz123/Smart_mirror/actions/runs/49002319441). Frontend typecheck, 22 tests, build, backend pytest, and Ruff passed. The user confirmed manual camera operation and the narrow viewport walkthrough.
+
+The latest verified Sprint 2 baseline is commit `eed0db9`, which passed [GitHub Actions run #6](https://github.com/Neirouz123/Smart_mirror/actions/runs/49022930522) with frontend and backend jobs successful. Follow-up changes after that SHA require their own successful run.
 
 Backend validation from `services/api`:
 ~~~powershell
@@ -92,33 +94,60 @@ The automated camera checks use mocked browser media APIs and do not replace che
 
 Camera frames stay in the browser and are not sent to the API or stored by the app. Camera access requires localhost or another secure browser context.
 
-## Sprint 2 manual pose acceptance (still required)
+## Sprint 2 manual acceptance status
 
-1. Run `npm run setup:pose-assets`, start the frontend, start the camera, and enable pose tracking. Confirm the status changes through loading/ready to tracking and the skeleton follows the visible person.
-2. Confirm alignment with the mirrored video at desktop size and a narrow/mobile viewport. Check the shoulders/hips remain over the corresponding body landmarks after resizing and changing distance from camera.
-3. Move out of frame, briefly occlude the torso, then return. Confirm no-pose/low-confidence states clear the overlay and tracking recovers without reload.
-4. Stop and restart the camera while pose tracking is active. Confirm the camera indicator releases on stop, and pose tracking initializes once on restart. Toggle pose repeatedly and confirm the worker/resource does not remain active after disabling.
-5. Deny or revoke camera permission and test a busy/unavailable camera. Confirm preview errors do not break catalog/cart and tracking can be retried after camera recovery.
-6. Open the diagnostics panel and record device model, OS, browser/version, viewport, chosen resolution/target FPS, actual inference duration/FPS, render FPS, skipped frames, and any stalls. Repeat at desktop and narrow viewport; do not infer performance from the configured target rate.
-7. Use touch controls on the target device and verify catalog, variant selection, cart, pose toggle, and diagnostics remain usable while inference is active.
+### User-confirmed checks
 
-The user manually confirmed pose tracking works, landmark alignment at desktop and narrow viewport sizes, leaving/re-entering frame, camera stop/restart during pose tracking, touch interactions, and camera access checks on 2026-12-12. Automated tests use mocked worker/camera data and do not replace a recorded device/browser benchmark. Sprint 2 remains in progress until benchmark details are recorded and the sprint changes pass GitHub Actions.
+The user confirmed pose tracking works, landmarks align at desktop and narrow viewport sizes, tracking recovers after leaving/re-entering frame, camera stop/restart works during tracking, touch interactions work, and camera access checks passed on 2026-12-12. These checks are user-confirmed; the automated suite uses mocked camera/worker data.
 
-### User-reported live diagnostics — 2026-12-12
+### Still outstanding
 
-Values transcribed from the user's video of the diagnostics panel while camera video and pose tracking were active (the attached frame shows this live sample):
+- Explicit brief-torso-occlusion check with recovery.
+- Sustained benchmark with exact device/browser/viewport metadata, followed by a successful Actions run for the finalized commit.
+
+### Individual live diagnostics snapshots — 2026-12-12
+
+Values transcribed from the user's camera-session video. These are individual snapshots, not averages or a sustained benchmark.
 
 | Sample | Inference | Inference rate | Browser animation | Skipped frames | Last pose | Input / target | Profile |
 |---|---:|---:|---:|---:|---:|---|---|
-| 1 | 40.1 ms | 7.8 FPS | 60.1 FPS | 3 | 0.3 s ago | 480×360 / 8 FPS | Standard |
-| 2 | 68.4 ms | 7.1 FPS | 60.1 FPS | 1 | 0.2 s ago | 480×360 / 8 FPS | Standard |
-| Exact device model / browser version | Not provided |  |  |  |  |  |  |
-| CSS viewport size | Not provided |  |  |  |  |  |  |
-| Project target OS / memory / GPU class | Windows 11 / 8 GB / integrated graphics |  |  |  |  |  |  |
+| A | 40.1 ms | 7.8 FPS | 60.1 FPS | 3 | 0.3 s ago | 480×360 / 8 FPS | Standard |
+| B | 68.4 ms | 7.1 FPS | 60.1 FPS | 1 | 0.2 s ago | 480×360 / 8 FPS | Standard |
 
-These are live readings from the user's running camera session, not fabricated or simulated values. The two supplied frames show variation over the session, but do not establish sustained performance or a statistical summary. Exact device/browser metadata, CSS viewport size, and a longer stable-run sample are still needed for a reproducible benchmark.
+| Benchmark metadata | Value |
+|---|---|
+| Laptop model | Not provided |
+| CPU | Not provided |
+| RAM | Project target is 8 GB; actual device value not confirmed |
+| Windows version/build | Project target is Windows 11; exact version/build not provided |
+| Browser name/version | Not provided |
+| CSS viewport dimensions | Not provided |
 
-For the remaining sustained check, warm up tracking for 60 seconds, then keep the camera and pose tracker running for 5 minutes at a fixed viewport. Record inference duration/rate, browser animation rate, and cumulative skipped frames at the start and once per minute; record the increase in skipped frames for each interval. Include the exact device model, Windows version, browser/version, viewport size, input resolution/target FPS, and adaptive profile. Repeat separately at desktop and narrow viewport if both are target configurations. Do not treat the configured target FPS as measured performance.
+### Five-minute benchmark procedure
+
+1. Start the frontend with the documented command; the API is not required for camera or pose inference.
+2. Start the camera and enable pose tracking. Open **Developer diagnostics**.
+3. Set and record the viewport size. Warm up for 60 seconds, then keep tracking active for five minutes without changing resolution or profile.
+4. At the start and once each minute, record inference duration, inference FPS, browser animation FPS, cumulative skipped frames, and adaptive profile. Record the skipped-frame increase for each interval.
+5. Record laptop model, CPU, RAM, Windows version/build, browser name/version, viewport width×height, and input resolution/target FPS.
+6. Repeat the run at desktop and narrow viewport sizes. Keep each viewport's results separate.
+
+| Viewport | Time | Inference ms | Inference FPS | Browser animation FPS | Skipped frames (total / interval delta) | Input / target | Profile |
+|---|---:|---:|---:|---:|---:|---|---|
+| Desktop | 0 min |  |  |  |  |  |  |
+| Desktop | 1 min |  |  |  |  |  |  |
+| Desktop | 2 min |  |  |  |  |  |  |
+| Desktop | 3 min |  |  |  |  |  |  |
+| Desktop | 4 min |  |  |  |  |  |  |
+| Desktop | 5 min |  |  |  |  |  |  |
+| Narrow | 0 min |  |  |  |  |  |  |
+| Narrow | 1 min |  |  |  |  |  |  |
+| Narrow | 2 min |  |  |  |  |  |  |
+| Narrow | 3 min |  |  |  |  |  |  |
+| Narrow | 4 min |  |  |  |  |  |  |
+| Narrow | 5 min |  |  |  |  |  |  |
+
+Do not use configured target FPS as a measured result or infer sustained performance from the two snapshots above.
 
 ## Resource guidance
 - Run frontend and backend only during early milestones.

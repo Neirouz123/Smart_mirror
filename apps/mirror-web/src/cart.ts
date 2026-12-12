@@ -2,6 +2,10 @@ import type { Product, ProductVariant } from "./catalog";
 
 export type CartLine = { productId: string; variantId: string; quantity: number; unitPrice: number };
 
+export function calculateCartSubtotal(lines: readonly CartLine[]): number {
+  return lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+}
+
 export function addCartLine(lines: CartLine[], product: Product, variant: ProductVariant): CartLine[] {
   if (variant.stock < 1) return lines;
   const index = lines.findIndex((line) => line.productId === product.id && line.variantId === variant.id);

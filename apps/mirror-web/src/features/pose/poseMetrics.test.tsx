@@ -22,6 +22,13 @@ describe("pose coordinate and confidence helpers", () => {
     expect(mapLandmarkToCanvas({ x: 0.25, y: 0.75 }, 640, 480, 320, 240, true)).toEqual({ x: 240, y: 180 });
   });
 
+  it("maps exact normalized boundaries for 16:9 video into a landscape container", () => {
+    expect(mapLandmarkToCanvas({ x: 0, y: 0 }, 1920, 1080, 1600, 900, false)).toEqual({ x: 0, y: 0 });
+    expect(mapLandmarkToCanvas({ x: 1, y: 1 }, 1920, 1080, 1600, 900, false)).toEqual({ x: 1600, y: 900 });
+    expect(mapLandmarkToCanvas({ x: 0, y: 0 }, 1920, 1080, 1600, 900, true)).toEqual({ x: 1600, y: 0 });
+    expect(mapLandmarkToCanvas({ x: 1, y: 1 }, 1920, 1080, 1600, 900, true)).toEqual({ x: 0, y: 900 });
+  });
+
   it("applies object-fit:cover horizontal cropping for a portrait preview", () => {
     // 4:3 video in a 2:3 canvas scales to 600×450 and crops 150 px from each side.
     expect(mapLandmarkToCanvas({ x: 0.25, y: 0.5 }, 640, 480, 300, 450, false)).toEqual({ x: 0, y: 225 });
@@ -34,9 +41,24 @@ describe("pose coordinate and confidence helpers", () => {
     expect(mapLandmarkToCanvas({ x: 0.25, y: 0.25 }, 640, 480, 800, 450, true)).toEqual({ x: 600, y: 75 });
   });
 
+  it("maps portrait source video into a landscape cover container without distortion", () => {
+    // 3:4 video fills the 16:9 width and is cropped vertically.
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, 480, 640, 800, 450, false)).toEqual({ x: 400, y: 225 });
+  });
+
+  it("keeps out-of-frame normalized points outside the canvas for clipping", () => {
+    expect(mapLandmarkToCanvas({ x: -0.1, y: 1.2 }, 640, 480, 640, 480, false)).toEqual({ x: -64, y: 576 });
+    expect(mapLandmarkToCanvas({ x: 1.1, y: -0.2 }, 640, 480, 640, 480, true)).toEqual({ x: -64, y: -96 });
+  });
+
   it("returns null for zero-sized or malformed dimensions", () => {
     expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, 0, 480, 100, 100)).toBeNull();
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, 640, 0, 100, 100)).toBeNull();
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, 640, 480, 0, 100)).toBeNull();
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, 640, 480, 100, 0)).toBeNull();
     expect(mapLandmarkToCanvas({ x: Number.NaN, y: 0.5 }, 640, 480, 100, 100)).toBeNull();
+    expect(mapLandmarkToCanvas({ x: 0.5, y: Number.POSITIVE_INFINITY }, 640, 480, 100, 100)).toBeNull();
+    expect(mapLandmarkToCanvas({ x: 0.5, y: 0.5 }, Number.POSITIVE_INFINITY, 480, 100, 100)).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PoseTracker } from "./PoseTracker";
 
-function fakeWorker() {
+function fakeWorker(options: { throwOnInit?: boolean; throwOnFrame?: boolean } = {}) {
   const listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
   const worker = {
     addEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => {
@@ -9,6 +9,8 @@ function fakeWorker() {
     }),
     removeEventListener: vi.fn((type: string, listener: EventListenerOrEventListenerObject) => listeners.get(type)?.delete(listener)),
     postMessage: vi.fn((message: { type: string }) => {
+      if (message.type === "init" && options.throwOnInit) throw new Error("init post failed");
+      if (message.type === "frame" && options.throwOnFrame) throw new Error("frame post failed");
       if (message.type === "init") queueMicrotask(() => listeners.get("message")?.forEach((listener) => typeof listener === "function" && listener({ data: { type: "ready" } } as MessageEvent)));
       if (message.type === "dispose") queueMicrotask(() => listeners.get("message")?.forEach((listener) => typeof listener === "function" && listener({ data: { type: "disposed" } } as MessageEvent)));
     }),
@@ -19,6 +21,34 @@ function fakeWorker() {
 
 describe("PoseTracker worker lifecycle", () => {
   afterEach(() => vi.restoreAllMocks());
+  it("terminates a worker when its initial message cannot be posted", () => {
+    const worker = fakeWorker({ throwOnInit: true });
+    expect(() => new PoseTracker(() => worker)).toThrow("init post failed");
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(worker.removeEventListener).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects initialization when the worker emits messageerror", async () => {
+    const worker = fakeWorker();
+    const tracker = new PoseTracker(() => worker);
+    const event = new Event("messageerror");
+    const messageErrorHandler = vi.mocked(worker.addEventListener).mock.calls.find(([type]) => type === "messageerror")?.[1];
+    expect(messageErrorHandler).toBeDefined();
+    (messageErrorHandler as EventListener)(event);
+    await expect(tracker.ready).rejects.toThrow("unreadable initialization message");
+    await tracker.dispose();
+  });
+
+  it("closes a frame bitmap when transferring it to the worker throws", async () => {
+    const worker = fakeWorker({ throwOnFrame: true });
+    const tracker = new PoseTracker(() => worker);
+    await tracker.ready;
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    expect(() => tracker.postFrame(bitmap, 5)).toThrow("frame post failed");
+    expect(bitmap.close).toHaveBeenCalledOnce();
+    await tracker.dispose();
+  });
+
   it("transfers a frame bitmap to the worker and releases the worker once", async () => {
     const worker = fakeWorker();
     const tracker = new PoseTracker(() => worker);

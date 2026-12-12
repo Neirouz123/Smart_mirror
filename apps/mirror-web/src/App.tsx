@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Product, ProductVariant } from "./catalog";
-import { products } from "./catalog";
-import { addCartLine, changeCartQuantity, type CartLine } from "./cart";
+import { products, STORE_CURRENCY } from "./catalog";
+import { addCartLine, calculateCartSubtotal, changeCartQuantity, type CartLine } from "./cart";
 import { useCamera } from "./useCamera";
 import { PoseOverlay } from "./features/pose/PoseOverlay";
 import { PoseDiagnostics } from "./features/pose/PoseDiagnostics";
@@ -46,7 +46,7 @@ export default function App() {
   const selectedVariant = selectedProduct.variants.find((variant) => variant.id === selectedVariantId) ?? selectedProduct.variants[0];
   const colorVariants = selectedProduct.variants.filter((variant) => variant.colorName === selectedVariant.colorName);
   const colors = [...new Map(selectedProduct.variants.map((variant) => [variant.color, variant])).values()];
-  const subtotal = cart.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  const subtotal = calculateCartSubtotal(cart);
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
 
   const chooseProduct = (product: Product) => {
@@ -116,7 +116,7 @@ export default function App() {
           </section>
           <section className="bag-panel" aria-label="Shopping bag"><div className="bag-heading"><span>YOUR BAG</span><span>{cartCount} {cartCount === 1 ? "ITEM" : "ITEMS"}</span></div>
             {cart.length === 0 ? <p className="bag-empty">Your bag is waiting for something good.</p> : <div className="bag-items">{cart.map((line) => { const product = products.find((item) => item.id === line.productId); const variant = product?.variants.find((item) => item.id === line.variantId); if (!product || !variant) return null; return <div className="bag-item" key={line.productId + ":" + line.variantId}><img src={product.images.thumbnail} alt="" /><span className="bag-item-info">{product.name}<small>{variant.colorName} · Size {variant.size}</small></span><div className="quantity-control" aria-label={product.name + " quantity"}><button type="button" aria-label="Decrease quantity" disabled={line.quantity <= 1} onClick={() => updateQuantity(line, variant, -1)}>−</button><span>{line.quantity}</span><button type="button" aria-label="Increase quantity" disabled={line.quantity >= variant.stock} onClick={() => updateQuantity(line, variant, 1)}>+</button></div><b>{currency(line.unitPrice * line.quantity, product.currency)}</b><button className="remove-line" type="button" aria-label={"Remove " + product.name} onClick={() => removeLine(line)}>×</button></div>; })}</div>}
-            <div className="bag-total"><span>SUBTOTAL</span><strong>{currency(subtotal, selectedProduct.currency)}</strong></div>
+            <div className="bag-total"><span>SUBTOTAL</span><strong>{currency(subtotal, STORE_CURRENCY)}</strong></div>
           </section>
           <p className="session-note">A little help? Our team is just around the corner.</p>
         </aside>

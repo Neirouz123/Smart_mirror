@@ -3,7 +3,8 @@ export interface NormalizedLandmark { x: number; y: number; z?: number; visibili
 export interface PoseFrameResult { landmarks: NormalizedLandmark[] | null; inferenceMs: number; timestamp: number }
 export interface PoseMetrics {
   inferenceMs: number; inferenceFps: number; renderFps: number; skippedFrames: number;
-  lastPoseAt: number | null; sourceWidth: number; sourceHeight: number; targetFps: number;
+  lastPoseAt: number | null; lastInferenceResultAt: number | null;
+  sourceWidth: number; sourceHeight: number; targetFps: number;
   adaptiveMode: "standard" | "reduced";
 }
 export interface PoseWorkerMessage { type: "ready" | "result" | "error" | "disposed"; payload?: PoseFrameResult; message?: string }

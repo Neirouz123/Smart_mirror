@@ -6,7 +6,7 @@ import { decideFrame } from "./poseScheduler";
 import type { NormalizedLandmark, PoseMetrics, PoseState, PoseWorkerMessage } from "./poseTypes";
 
 const emptyMetrics: PoseMetrics = {
-  inferenceMs: 0, inferenceFps: 0, renderFps: 0, skippedFrames: 0, lastPoseAt: null,
+  inferenceMs: 0, inferenceFps: 0, renderFps: 0, skippedFrames: 0, lastPoseAt: null, lastInferenceResultAt: null,
   sourceWidth: POSE_CONFIG.initialWidth, sourceHeight: POSE_CONFIG.initialHeight,
   targetFps: POSE_CONFIG.initialTargetFps, adaptiveMode: "standard",
 };
@@ -41,6 +41,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
       return;
     }
     let cancelled = false;
+    let workerFailed = false;
     let tracker: PoseTracker | null = null;
     let frameHandle = 0;
     let lastFrameAt = 0;
@@ -71,6 +72,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
     };
     const failWorker = (errorMessage: string) => {
       if (cancelled) return;
+      workerFailed = true;
       lastState = "error";
       activeRef.current = false;
       setState("error");
@@ -103,7 +105,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
       const now = performance.now();
       const fps = lastResultAt ? 1000 / (now - lastResultAt) : 0;
       lastResultAt = now;
-      publish({ inferenceMs: result.inferenceMs, inferenceFps: fps, skippedFrames });
+      publish({ inferenceMs: result.inferenceMs, inferenceFps: fps, skippedFrames, lastInferenceResultAt: Date.now() });
       if (result.inferenceMs >= POSE_CONFIG.slowInferenceMs) slowSamples += 1;
       else slowSamples = Math.max(0, slowSamples - 1);
       if (quality === "standard" && slowSamples >= POSE_CONFIG.slowInferenceSamples) {
@@ -143,7 +145,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
         tracker.worker.addEventListener("error", onWorkerError);
         tracker.worker.addEventListener("messageerror", onWorkerMessageError);
         await tracker.ready;
-        if (cancelled) return;
+        if (cancelled || workerFailed) return;
         activeRef.current = true;
         lastState = "ready";
         setState("ready");
@@ -166,9 +168,7 @@ export function usePoseTracking(videoRef: RefObject<HTMLVideoElement | null>, ca
                   else tracker?.postFrame(bitmap, performance.now());
                 } catch (error) {
                   busy = false;
-                  setMessage(error instanceof Error ? error.message : "Could not read the camera frame.");
-                  setState("error");
-                  activeRef.current = false;
+                  failWorker(error instanceof Error ? error.message : "Could not read the camera frame.");
                   return;
                 }
               }
