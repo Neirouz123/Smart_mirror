@@ -57,7 +57,7 @@ Bottoms and outerwear show an explicit unsupported-item message. The silhouettes
 
 ### Sprint 3 verification record
 
-Record actual browser, device, alignment, jitter, inference/render FPS, and CPU observations after the walkthrough above. Keep configured FPS values separate from observed results. If no camera is available, leave manual registration and performance acceptance pending; do not infer results from automated tests.
+Live preview check: the browser camera detected one person. The linen shirt preview displayed as active; switching to the tee and changing its color kept pose tracking active. Deliberate directional movement, visible overlay registration, resize behavior, and sustained performance were not verified in this session. Record browser/device, alignment, jitter, inference/render FPS, and CPU observations after completing those steps. Keep configured FPS values separate from observed results.
 
 ### Pose worker lifecycle
 
