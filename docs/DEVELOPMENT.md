@@ -43,13 +43,21 @@ The one-time setup downloads and verifies the local Lite pose model; the model i
 
 ### Sprint 3 try-on walkthrough
 
-Start the camera and enable pose tracking, then select **Relaxed linen shirt** or **Studio cotton tee** to see its local 2D silhouette over the torso. Choose another top or color; the garment layer updates without restarting the camera or pose worker. Bottoms and outerwear show an explicit unsupported-item message. The garment hides when the pose is missing, low-confidence, or tracking is disabled, then reacquires on a valid pose. Its drawing uses the same crop/mirror mapping and canvas bounds as the skeleton. The silhouettes are calibration placeholders, not realistic size or cloth fit. The arms may appear underneath the garment.
+1. Start the app and enable the camera. Allow access in the browser when prompted.
+2. Enable **Pose tracking** and confirm the pose state reports one tracked person.
+3. Select **Relaxed linen shirt** and check shoulder/torso anchor placement and scale.
+4. Move left, right, forward, and backward; check that the garment follows without visible lag or jitter between pose updates.
+5. Rotate and tilt the upper body; check garment rotation against the shoulder line.
+6. Select **Studio cotton tee** and change its color. Confirm neither selection restarts the camera or pose worker.
+7. Temporarily leave the camera frame, then return. Confirm the overlay clears while absent and reacquires without stale geometry.
+8. Resize the browser window and check the mirrored preview, garment registration, and canvas scaling.
+9. Stop and restart the camera; confirm the stream and pose worker recover.
 
-Automated coverage includes garment anchor/scale/rotation and torso estimates, invalid landmarks, crop mapping, smoothing over time and recovery, local asset load/switch/error behavior, DPR canvas sizing, tracking-loss clearing, and an application-level product switch check for camera/worker preservation. Run the same frontend commands above after changing garment metadata or assets. Manual webcam testing remains necessary to calibrate the silhouette on the actual device; unit tests do not measure camera performance.
+Bottoms and outerwear show an explicit unsupported-item message. The silhouettes are flat calibration placeholders, not realistic fit or cloth simulation; arms and hands can appear underneath the garment. Automated coverage includes geometry anchors/scaling/rotation, invalid landmarks, crop mapping, time-aware interpolation, RAF start/duplicate/cancel behavior, tracking-loss clearing and recovery, asset load/switch/error handling, DPR canvas sizing and resize recalculation, plus the application-level product-switch check for camera/worker preservation. Tests use mocked frames and do not require a webcam.
 
 ### Sprint 3 verification record
 
-The final frontend regression run passed **80 tests across 11 files**. `npm run typecheck` and `npm run build` also passed. These commands ran from a temporary working copy with dependencies installed there because the repository's existing `node_modules` contained locked executable files and `npm ci` failed with Windows `EPERM`; source and public assets were copied from the current working tree before validation. No sustained pose/render performance or live webcam alignment was measured in this run.
+Record actual browser, device, alignment, jitter, inference/render FPS, and CPU observations after the walkthrough above. Keep configured FPS values separate from observed results. If no camera is available, leave manual registration and performance acceptance pending; do not infer results from automated tests.
 
 ### Pose worker lifecycle
 
