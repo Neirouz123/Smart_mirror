@@ -57,7 +57,7 @@ Bottoms and outerwear show an explicit unsupported-item message. The silhouettes
 
 ### Sprint 3 verification record
 
-Live preview check: the browser camera detected one person. The linen shirt preview displayed as active; switching to the tee and changing its color kept pose tracking active. Deliberate directional movement, visible overlay registration, resize behavior, and sustained performance were not verified in this session. Record browser/device, alignment, jitter, inference/render FPS, and CPU observations after completing those steps. Keep configured FPS values separate from observed results.
+Live preview check (user-confirmed): the garment follows upper-body movement; stepping out of view clears the overlay and returning reacquires it; narrow and wide browser sizes both work. The live camera detected one person, the preview displayed as active, and switching from shirt to tee and changing color kept tracking active. Camera restart also succeeded. Sustained performance and full browser/device benchmark metadata remain unmeasured; see the Sprint 2 benchmark record below. Keep configured FPS values separate from observed results.
 
 ### Pose worker lifecycle
 
