@@ -4,6 +4,17 @@ import userEvent from "@testing-library/user-event";
 import App from "./App";
 
 const tracks: Array<{ stop: ReturnType<typeof vi.fn>; dispatch: (name: string) => void }> = [];
+class MockSocket {
+  static instances: MockSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((message: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  readyState = 1;
+  constructor() { MockSocket.instances.push(this); queueMicrotask(() => this.onopen?.()); }
+  close() { if (this.readyState === 3) return; this.readyState = 3; this.onclose?.(); }
+  emit(event: unknown) { this.onmessage?.({ data: JSON.stringify(event) }); }
+}
 function streamMock() {
   const listeners = new Map<string, () => void>();
   const track = {
@@ -29,7 +40,9 @@ class ReadyWorkerMock extends EventTarget {
 describe("SmartFit customer experience", () => {
   beforeEach(() => {
     tracks.length = 0;
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: "healthy" }) }));
+    MockSocket.instances.length = 0;
+    vi.stubGlobal("WebSocket", MockSocket);
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) => Promise.resolve({ ok: true, json: async () => url === "/api/health" ? { status: "healthy" } : { accepted: true, duplicate: false } })));
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: vi.fn().mockImplementation(async () => streamMock()) } });
   });
@@ -38,8 +51,60 @@ describe("SmartFit customer experience", () => {
   it("renders catalog and the empty cart", () => {
     render(<App />);
     expect(screen.getByRole("heading", { name: "Find your fit." })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Relaxed linen shirt/ })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Products")).getByRole("button", { name: /Relaxed linen shirt/ })).toBeInTheDocument();
     expect(screen.getByText("Your bag is waiting for something good.")).toBeInTheDocument();
+  });
+
+  it("selects mapped RFID variants and keeps cart independent from tag loss", async () => {
+    render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-1", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", occurred_at: "2026-12-22T12:00:00Z" });
+    expect(await screen.findByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Size" })).toHaveValue("M");
+    await userEvent.setup().click(screen.getByRole("button", { name: /Add to bag/ }));
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-2", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", occurred_at: "2026-12-22T12:00:01Z" });
+    expect(screen.getByText("Sage · Size M")).toBeInTheDocument();
+    expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
+  });
+
+  it("keeps touchscreen selection after stale tag loss and reports unknown tags", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-3", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", occurred_at: "2026-12-22T12:00:00Z" });
+    await user.click(screen.getByRole("button", { name: /Studio cotton tee/ }));
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-4", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", occurred_at: "2026-12-22T12:00:01Z" });
+    expect(screen.getByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    expect(screen.getByText("Touchscreen selection active.")).toBeInTheDocument();
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-5", reader_id: "demo-reader-01", tag_id: "DEMO-UNKNOWN", occurred_at: "2026-12-22T12:00:02Z" });
+    expect(await screen.findByText("Unrecognized demo tag. Please select an item manually.")).toBeInTheDocument();
+  });
+
+  it("exposes simulator disconnect and reconnect controls without blocking the catalog", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+    await user.click(screen.getByRole("button", { name: "Disconnect simulator" }));
+    expect(await screen.findByText("RFID demo simulator · disconnected")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Products")).getByRole("button", { name: /Relaxed linen shirt/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconnect simulator" }));
+    expect(await screen.findByText("RFID demo simulator · connected")).toBeInTheDocument();
+  });
+
+  it("simulator controls emit the normalized detected and lost events", async () => {
+    const user = userEvent.setup(); render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    await user.click(screen.getByRole("button", { name: "Detect tag" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/dev/rfid/events", expect.objectContaining({ method: "POST" })));
+    const detectCall = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/dev/rfid/events");
+    const detectPayload = JSON.parse(String(detectCall?.[1]?.body));
+    expect(detectPayload).toMatchObject({ event_type: "rfid.tag_detected", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M" });
+    expect(detectPayload.occurred_at).toMatch(/Z$/);
+    MockSocket.instances[0].emit(detectPayload);
+    await user.click(screen.getByRole("button", { name: "Remove active tag" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/dev/rfid/events")).toHaveLength(2));
+    const lossCall = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/dev/rfid/events")[1];
+    expect(JSON.parse(String(lossCall[1]?.body))).toMatchObject({ event_type: "rfid.tag_lost", tag_id: "DEMO-TAG-LINEN-OAT-M" });
   });
 
   it("shows the health service as offline when its request fails", async () => {

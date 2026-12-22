@@ -8,6 +8,9 @@ import { PoseDiagnostics } from "./features/pose/PoseDiagnostics";
 import { usePoseTracking } from "./features/pose/usePoseTracking";
 import { getGarmentConfig } from "./features/garments/garmentCatalog";
 import { GarmentOverlay, type GarmentAssetStatus } from "./features/garments/GarmentOverlay";
+import { useRfidEvents } from "./features/rfid/useRfidEvents";
+import { createDemoEvent, type RfidEvent } from "./features/rfid/rfidContract";
+import { DEMO_TAG_MAPPINGS, resolveDemoTag } from "./features/rfid/tagMapping";
 
 type ApiStatus = "checking" | "online" | "offline";
 type CategoryFilter = "all" | Product["category"];
@@ -28,6 +31,13 @@ export default function App() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [feedback, setFeedback] = useState("");
   const [garmentAssetStatus, setGarmentAssetStatus] = useState<GarmentAssetStatus>("loading");
+  const selectionSource = useRef<{ kind: "touch" } | { kind: "rfid"; tagId: string }>({ kind: "touch" });
+  const activeRfidTag = useRef<string | null>(null);
+  const latestRfidTimestamp = useRef(-Infinity);
+  const handledEventIds = useRef(new Set<string>());
+  const [activeDemoTag, setActiveDemoTag] = useState("");
+  const [demoTagId, setDemoTagId] = useState(DEMO_TAG_MAPPINGS[0].tagId);
+  const [rfidFeedback, setRfidFeedback] = useState("No active RFID tag.");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +54,57 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  const handleRfidEvent = (event: RfidEvent) => {
+    if (handledEventIds.current.has(event.event_id)) return;
+    handledEventIds.current.add(event.event_id);
+    if (handledEventIds.current.size > 512) {
+      const oldest = handledEventIds.current.values().next().value;
+      if (oldest) handledEventIds.current.delete(oldest);
+    }
+    const timestamp = Date.parse(event.occurred_at);
+    if (timestamp < latestRfidTimestamp.current) return;
+    latestRfidTimestamp.current = timestamp;
+    if (event.event_type === "rfid.tag_detected") {
+      setActiveDemoTag(event.tag_id);
+      if (activeRfidTag.current === event.tag_id) return;
+      activeRfidTag.current = event.tag_id;
+      const resolved = resolveDemoTag(event.tag_id);
+      if (!resolved) {
+        setRfidFeedback("Unrecognized demo tag. Please select an item manually.");
+        return;
+      }
+      selectionSource.current = { kind: "rfid", tagId: event.tag_id };
+      setSelectedProductId(resolved.product.id);
+      setSelectedVariantId(resolved.variant.id);
+      setFeedback("");
+      setRfidFeedback(`Detected ${resolved.product.name} · ${resolved.variant.colorName}, size ${resolved.variant.size}.`);
+      return;
+    }
+    setActiveDemoTag((current) => current === event.tag_id ? "" : current);
+    if (activeRfidTag.current !== event.tag_id) return;
+    activeRfidTag.current = null;
+    if (selectionSource.current.kind === "rfid" && selectionSource.current.tagId === event.tag_id) {
+      selectionSource.current = { kind: "touch" };
+      setSelectedProductId(products[0].id);
+      setSelectedVariantId(products[0].variants.find((variant) => variant.stock > 0)?.id ?? products[0].variants[0].id);
+    }
+    setRfidFeedback("No active RFID tag.");
+  };
+  const rfid = useRfidEvents(handleRfidEvent, import.meta.env.DEV);
+
+  const sendDemoEvent = async (event: RfidEvent) => {
+    try {
+      const response = await fetch("/api/dev/rfid/events", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(event),
+      });
+      if (!response.ok) throw new Error("Simulator API unavailable");
+      const result: unknown = await response.json();
+      if (!result || typeof result !== "object" || !("accepted" in result) || result.accepted !== true) throw new Error("Invalid simulator response");
+    } catch {
+      setRfidFeedback("Simulator unavailable. Check that the local API is running with the demo simulator enabled.");
+    }
+  };
+
   const visibleProducts = products.filter((product) => category === "all" || product.category === category);
   const selectedProduct = products.find((product) => product.id === selectedProductId) ?? products[0];
   const selectedVariant = selectedProduct.variants.find((variant) => variant.id === selectedVariantId) ?? selectedProduct.variants[0];
@@ -54,16 +115,25 @@ export default function App() {
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
 
   const chooseProduct = (product: Product) => {
+    selectionSource.current = { kind: "touch" };
+    activeRfidTag.current = null;
+    setRfidFeedback("Touchscreen selection active.");
     setSelectedProductId(product.id);
     setSelectedVariantId(product.variants.find((variant) => variant.stock > 0)?.id ?? product.variants[0].id);
     setFeedback("");
   };
   const chooseColor = (color: string) => {
+    selectionSource.current = { kind: "touch" };
+    activeRfidTag.current = null;
+    setRfidFeedback("Touchscreen selection active.");
     const options = selectedProduct.variants.filter((variant) => variant.color === color);
     const match = options.find((variant) => variant.size === selectedVariant.size && variant.stock > 0) ?? options.find((variant) => variant.stock > 0) ?? options[0];
     if (match) setSelectedVariantId(match.id);
   };
   const chooseSize = (size: string) => {
+    selectionSource.current = { kind: "touch" };
+    activeRfidTag.current = null;
+    setRfidFeedback("Touchscreen selection active.");
     const match = colorVariants.find((variant) => variant.size === size);
     if (match) setSelectedVariantId(match.id);
   };
@@ -111,6 +181,19 @@ export default function App() {
           <div className="panel-heading"><div><p className="eyebrow">THE EDIT / 01</p><h1>Find your fit.</h1></div><div className="bag-count" aria-label={cartCount + " items in bag"}>BAG <span>{String(cartCount).padStart(2, "0")}</span></div></div>
           <p className="panel-intro">Explore the collection and build a look that feels like you.</p>
           <div className="category-tabs" role="group" aria-label="Product categories">{categories.map((item) => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? "active" : ""} onClick={() => setCategory(item.id)}>{item.label}</button>)}</div>
+          {import.meta.env.DEV && <details className="rfid-simulator">
+            <summary>RFID demo simulator · {rfid.status}</summary>
+            <p className="rfid-note">Development simulator only · synthetic tags · no physical reader connected.</p>
+            <div className="rfid-controls">
+              <label htmlFor="demo-rfid-tag">Demo tag</label>
+              <select id="demo-rfid-tag" value={demoTagId} onChange={(event) => setDemoTagId(event.target.value)}>{DEMO_TAG_MAPPINGS.map((mapping) => { const item = resolveDemoTag(mapping.tagId); return <option key={mapping.tagId} value={mapping.tagId}>{item?.product.name} · {item?.variant.colorName} / {item?.variant.size}</option>; })}</select>
+              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(createDemoEvent("rfid.tag_detected", demoTagId)); }}>Detect tag</button>
+              <button type="button" disabled={!activeDemoTag || rfid.status !== "connected"} onClick={() => { if (activeDemoTag) void sendDemoEvent(createDemoEvent("rfid.tag_lost", activeDemoTag)); }}>Remove active tag</button>
+              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(createDemoEvent("rfid.tag_detected", "DEMO-TAG-UNKNOWN")); }}>Detect unknown tag</button>
+              {rfid.enabled ? <button type="button" onClick={rfid.disconnect}>Disconnect simulator</button> : <button type="button" onClick={rfid.reconnect}>Reconnect simulator</button>}
+            </div>
+            <p className="rfid-feedback" role="status">{rfidFeedback}</p>
+          </details>}
           <div className="product-list" aria-label="Products">{visibleProducts.map((product) => <button className={"product-card " + (selectedProduct.id === product.id ? "selected" : "")} key={product.id} onClick={() => chooseProduct(product)} type="button" aria-pressed={selectedProduct.id === product.id}>
             <img className="product-swatch" src={product.images.thumbnail} alt="" /><span className="product-info"><span className="product-category">{product.category} · {product.variants.length} variants</span><span className="product-name">{product.name}</span><span className="product-detail">{product.description}</span></span><span className="product-price">{currency(product.price, product.currency)}</span>
           </button>)}</div>

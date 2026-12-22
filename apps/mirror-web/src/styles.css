@@ -72,6 +72,15 @@ button, a, select { touch-action: manipulation; }
 .pose-toggle:focus-visible, .camera-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .pose-state { color: #9da397; font-size: 10px; line-height: 1.5; }
 .pose-error { margin: 0 0 10px; color: #f0b4ae; font-size: 11px; line-height: 1.5; }
+.rfid-simulator { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #ffffff18; border-radius: 7px; background: #ffffff08; color: #d7d9d1; font-size: 10px; }
+.rfid-simulator summary { cursor: pointer; color: #c9ed83; font-size: 10px; font-weight: 700; }
+.rfid-note { margin: 8px 0; color: #92968d; line-height: 1.45; }
+.rfid-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rfid-controls label { color: #a9aca4; }
+.rfid-controls select, .rfid-controls button { min-height: 30px; max-width: 100%; padding: 5px 8px; border: 1px solid #ffffff22; border-radius: 4px; background: #20231e; color: #e8e9e2; font-size: 10px; }
+.rfid-controls button { cursor: pointer; }
+.rfid-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.rfid-feedback { margin: 8px 0 0; color: #b7baaf; line-height: 1.5; }
 .pose-diagnostics { margin: 0 0 12px; border: 1px solid #ffffff18; border-radius: 5px; color: #aeb4a8; font-size: 10px; }
 .pose-diagnostics summary { min-height: 40px; display: flex; align-items: center; padding: 0 10px; cursor: pointer; }
 .pose-diagnostics dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 10px 10px; }

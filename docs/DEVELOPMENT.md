@@ -73,6 +73,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
+$env:SMARTFIT_ENABLE_RFID_SIMULATOR = "true"
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ~~~
 
@@ -84,6 +85,41 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 - API docs: http://127.0.0.1:8000/docs
 - Health endpoint: http://127.0.0.1:8000/api/health
+
+### Sprint 4 local RFID simulator
+
+The simulator is local development functionality. In the backend PowerShell terminal above, setting `$env:SMARTFIT_ENABLE_RFID_SIMULATOR = "true"` enables the `POST /api/dev/rfid/events` route for that process. The Vite development build shows a collapsible **RFID demo simulator** section; a production build does not render these controls. Start the frontend in a separate PowerShell terminal from the repository root:
+
+~~~powershell
+cd apps/mirror-web
+npm run dev
+~~~
+
+The backend accepts the normalized five-field event below (the `event_type` is a discriminator):
+
+~~~json
+{
+  "event_type": "rfid.tag_detected",
+  "event_id": "demo-event-001",
+  "reader_id": "demo-reader-01",
+  "tag_id": "DEMO-TAG-LINEN-OAT-M",
+  "occurred_at": "2026-12-22T12:00:00Z"
+}
+~~~
+
+Tag loss uses the same shape with `"event_type": "rfid.tag_lost"`. The server rejects unknown event types, extra fields, blank/oversized identifiers, non-string timestamps, and timestamps without UTC offset. Event IDs are deduplicated in a bounded in-memory cache; duplicate IDs are accepted as duplicates and are not broadcast. Repeated reads with distinct IDs are also idempotent in the mirror while the same tag remains active. Loss only clears a selection if that tag still owns it; touchscreen selection takes ownership, and the cart is independent of tag presence. Unknown tags show recoverable feedback without changing the product or blocking manual browsing. The browser validates WebSocket messages and retries an interrupted connection with exponential backoff capped at five seconds.
+
+Three synthetic demo identifiers map to existing catalog variants:
+
+- `DEMO-TAG-LINEN-OAT-M` → Relaxed linen shirt, Oat, M.
+- `DEMO-TAG-TEE-SAGE-M` → Studio cotton tee, Sage, M.
+- `DEMO-TAG-TROUSER-CHARCOAL-L` → Everyday wide trouser, Charcoal, L.
+
+With both terminals running, open the simulator panel, detect a tag, remove it, test the unknown-tag button, and use disconnect/reconnect. While disconnected, the catalog and cart remain available; reconnect does not require a page reload. These identifiers are not real EPCs. No physical reader or tags are connected. A future reader-specific adapter must translate vendor callbacks into this same normalized event contract; the application and UI should remain vendor-neutral.
+
+### Sprint 4 local verification record — 2026-12-22
+
+In the local Chrome preview, FastAPI reported online and the mirror WebSocket reported connected. Detecting `DEMO-TAG-LINEN-OAT-M` selected Relaxed linen shirt, Oat, size M. Repeating the same read kept the same status and selection. The unknown-tag control showed “Unrecognized demo tag. Please select an item manually.” Tag removal returned the status to “No active RFID tag.” Disconnect/reconnect changed the connection status and restored the controls without reloading. Stopping FastAPI showed disconnected while the catalog stayed available; selecting Studio cotton tee worked while offline. Restarting FastAPI automatically reconnected the WebSocket and kept the touchscreen selection. Automated frontend tests cover cart independence and touchscreen precedence; automated camera/pose regression coverage also passed. A live camera/pose walkthrough was not repeated in this Sprint 4 pass. No physical reader is available.
 
 Run backend smoke tests from `services/api` with the virtual environment active:
 ~~~powershell

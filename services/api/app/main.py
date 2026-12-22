@@ -1,11 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.device_events import router as device_events_router
+
 app = FastAPI(
     title="SmartFit API",
     version="0.1.0",
     description="Local API for the SmartFit interactive retail fitting room.",
 )
+app.include_router(device_events_router)
 
 app.add_middleware(
     CORSMiddleware,
