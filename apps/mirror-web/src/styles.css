@@ -88,3 +88,37 @@ button, a, select { touch-action: manipulation; }
 .pose-diagnostics dt { color: #828a7b; }
 .pose-diagnostics dd { margin: 0; color: #e0e5d6; font-variant-numeric: tabular-nums; }
 @media (max-width: 380px) { .pose-controls { align-items: flex-start; flex-direction: column; gap: 6px; }.pose-state { font-size: 9px; }.pose-diagnostics dl { grid-template-columns: 1fr 1fr; } }
+
+.idle-shell { min-height: 100vh; }
+.idle-card { width: min(640px, 100%); margin: auto; padding: clamp(28px, 7vw, 72px); border: 1px solid #ffffff1b; border-radius: 10px; background: radial-gradient(ellipse at 10% 0%, #c9ed8312, transparent 55%), #ffffff05; }
+.idle-card h1 { margin: 0; font-size: clamp(34px, 6vw, 58px); font-weight: 550; letter-spacing: -2px; }
+.idle-card > p:not(.eyebrow) { max-width: 430px; margin: 14px 0 28px; color: #a7ab9f; line-height: 1.7; }
+.session-indicator { display: flex; align-items: center; gap: 7px; color: #c9ed83; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.end-session-button, .secondary-action, .outfit-piece > button:last-child, .recommendation button, .assistance-panel > button, .timeout-warning button { min-height: 36px; border: 1px solid #ffffff24; border-radius: 5px; padding: 8px 11px; background: #ffffff0d; color: #e7e9e1; font-size: 10px; cursor: pointer; }
+.end-session-button:hover, .assistance-panel > button:hover, .timeout-warning button:hover { border-color: #c9ed8370; }
+.timeout-warning { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border: 1px solid #d2a05255; border-radius: 5px; background: #d2a05212; color: #f0d6a6; font-size: 11px; }
+.timeout-warning button { min-height: 30px; }
+.active-garment-note { margin: 7px 0; color: #b8bbaf; font-size: 9px; }
+.selection-actions { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: 7px; }
+.secondary-action { color: #c9ed83; border-color: #c9ed8350; }
+.secondary-action:disabled { opacity: .45; cursor: not-allowed; }
+.outfit-panel, .recommendations-panel, .assistance-panel { margin-top: 13px; padding: 12px; border: 1px solid #ffffff18; border-radius: 5px; background: #ffffff05; }
+.outfit-list { display: grid; gap: 6px; margin-top: 8px; }
+.outfit-piece, .recommendation { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; border-radius: 4px; background: #ffffff08; }
+.outfit-piece-active { outline: 1px solid #c9ed8360; }
+.outfit-piece > button:first-child { flex: 1; border: 0; padding: 0; text-align: left; background: transparent; color: #e9eae2; font-size: 10px; cursor: pointer; }
+.outfit-piece small, .recommendation small { display: block; margin-top: 4px; color: #999e92; font-size: 9px; }
+.outfit-piece > button:last-child, .recommendation button { min-height: 30px; padding: 5px 8px; font-size: 9px; }
+.recommendation { margin-top: 7px; }.recommendation > div { min-width: 0; }.recommendation strong { font-size: 10px; font-weight: 600; }
+.assistance-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 10px; }
+.assistance-panel h2 { margin: 0; font-size: 12px; font-weight: 600; }.assistance-panel p:not(.eyebrow):not(.assistance-feedback) { margin: 5px 0 0; color: #979b91; font-size: 9px; line-height: 1.5; }
+.assistance-panel .eyebrow { margin-bottom: 4px; }.assistance-feedback { grid-column: 1 / -1; min-height: 12px; margin: 0; color: #c9ed83; font-size: 9px; }
+.session-note { margin-top: 0; }
+@media (max-width: 820px) {
+  .topbar { height: auto; min-height: 76px; flex-basis: auto; gap: 12px; }
+  .topbar-right { flex-wrap: wrap; justify-content: flex-end; gap: 8px 14px; }
+  .session-indicator { font-size: 8px; }
+  .workspace { grid-template-columns: 1fr; gap: 24px; padding-top: 20px; }
+  .mirror-stage { min-height: min(72vh, 520px); }
+  .shop-panel { max-width: 680px; width: 100%; margin: 0 auto; }
+}

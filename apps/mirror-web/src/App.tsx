@@ -11,6 +11,8 @@ import { GarmentOverlay, type GarmentAssetStatus } from "./features/garments/Gar
 import { useRfidEvents } from "./features/rfid/useRfidEvents";
 import { createDemoEvent, DEMO_READER_ID, type RfidEvent } from "./features/rfid/rfidContract";
 import { DEMO_TAG_MAPPINGS, resolveDemoTag } from "./features/rfid/tagMapping";
+import { requestAssistance, type AssistanceEvent } from "./features/session/assistanceClient";
+import { createFittingSession, recommendProducts, removeOutfitPiece, putOutfitPiece, sessionTimeoutMs, type FittingSession, type OutfitPiece } from "./features/session/sessionDomain";
 
 type ApiStatus = "checking" | "online" | "offline";
 type CategoryFilter = "all" | Product["category"];
@@ -21,6 +23,18 @@ const categories: Array<{ id: CategoryFilter; label: string }> = [
 const currency = (amount: number, code: string) => new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format(amount);
 
 export default function App() {
+  const [session, setSession] = useState<FittingSession | null>(null);
+  if (!session) {
+    return <main className="app-shell idle-shell">
+      <header className="topbar"><a className="brand" href="/" aria-label="SmartFit home"><span className="brand-mark">S</span><span>smartfit<span className="brand-light">.mirror</span></span></a><span className="room-label">FITTING ROOM 01 · READY</span></header>
+      <section className="idle-card" aria-labelledby="idle-title"><p className="eyebrow">YOUR PRIVATE FITTING ROOM</p><h1 id="idle-title">Ready when you are.</h1><p>Start a fitting to browse the collection, build an outfit, and save your picks to a session bag.</p><button className="camera-button" type="button" onClick={() => setSession(createFittingSession())}>Start fitting<span aria-hidden="true">→</span></button></section>
+      <footer className="footer"><span>SMARTFIT · A BETTER WAY TO FIND YOUR FIT</span><span>LOCAL DEVELOPMENT BUILD 0.3.0</span></footer>
+    </main>;
+  }
+  return <ActiveFittingSession key={session.id} session={session} onEnd={() => setSession(null)} />;
+}
+
+function ActiveFittingSession({ session, onEnd }: { session: FittingSession; onEnd: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const camera = useCamera(videoRef);
   const pose = usePoseTracking(videoRef, camera.status === "active");
@@ -29,6 +43,14 @@ export default function App() {
   const [selectedProductId, setSelectedProductId] = useState(products[0].id);
   const [selectedVariantId, setSelectedVariantId] = useState(products[0].variants.find((variant) => variant.stock > 0)?.id ?? products[0].variants[0].id);
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [outfit, setOutfit] = useState<OutfitPiece[]>([]);
+  const [assistance, setAssistance] = useState<AssistanceEvent | null>(null);
+  const [assistanceBusy, setAssistanceBusy] = useState(false);
+  const [assistanceFeedback, setAssistanceFeedback] = useState("");
+  const [secondsRemaining, setSecondsRemaining] = useState(() => Math.ceil(sessionTimeoutMs(import.meta.env.VITE_SESSION_TIMEOUT_MS) / 1000));
+  const sessionActive = useRef(true);
+  const lastActivityAt = useRef(Date.now());
+  const lastManualSelectionAt = useRef(-Infinity);
   const [feedback, setFeedback] = useState("");
   const [garmentAssetStatus, setGarmentAssetStatus] = useState<GarmentAssetStatus>("loading");
   const selectionSource = useRef<{ kind: "touch" } | { kind: "rfid"; readerId: string; tagId: string }>({ kind: "touch" });
@@ -42,6 +64,29 @@ export default function App() {
   const [demoReaderId] = useState(() => `${DEMO_READER_ID}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`}`);
   const [demoTagId, setDemoTagId] = useState(DEMO_TAG_MAPPINGS[0].tagId);
   const [rfidFeedback, setRfidFeedback] = useState("No active RFID tag.");
+
+  useEffect(() => {
+    const timeout = sessionTimeoutMs(import.meta.env.VITE_SESSION_TIMEOUT_MS);
+    const recordActivity = () => { lastActivityAt.current = Date.now(); };
+    document.addEventListener("pointerdown", recordActivity);
+    document.addEventListener("keydown", recordActivity);
+    document.addEventListener("input", recordActivity);
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((timeout - (Date.now() - lastActivityAt.current)) / 1000));
+      setSecondsRemaining(remaining);
+      if (remaining === 0 && sessionActive.current) {
+        sessionActive.current = false;
+        onEnd();
+      }
+    }, 1000);
+    return () => {
+      sessionActive.current = false;
+      window.clearInterval(timer);
+      document.removeEventListener("pointerdown", recordActivity);
+      document.removeEventListener("keydown", recordActivity);
+      document.removeEventListener("input", recordActivity);
+    };
+  }, [onEnd]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,6 +118,8 @@ export default function App() {
     latestReaderId.current = event.reader_id;
     latestRfidTimestamp.current = Math.max(latestRfidTimestamp.current, timestamp);
     if (event.event_type === "rfid.tag_detected") {
+      if (selectionSource.current.kind === "touch" && timestamp <= lastManualSelectionAt.current) return;
+      lastActivityAt.current = Date.now();
       setActiveDemoTag(event.tag_id);
       if (activeRfidTag.current?.readerId === event.reader_id && activeRfidTag.current.tagId === event.tag_id) return;
       activeRfidTag.current = { readerId: event.reader_id, tagId: event.tag_id };
@@ -82,12 +129,15 @@ export default function App() {
         return;
       }
       selectionSource.current = { kind: "rfid", readerId: event.reader_id, tagId: event.tag_id };
+      setCategory(resolved.product.category);
       setSelectedProductId(resolved.product.id);
       setSelectedVariantId(resolved.variant.id);
+      setOutfit((current) => putOutfitPiece(current, resolved.product, resolved.variant));
       setFeedback("");
       setRfidFeedback(`Detected ${resolved.product.name} · ${resolved.variant.colorName}, size ${resolved.variant.size}.`);
       return;
     }
+    lastActivityAt.current = Date.now();
     setActiveDemoTag((current) => current === event.tag_id ? "" : current);
     if (activeRfidTag.current?.readerId !== event.reader_id || activeRfidTag.current.tagId !== event.tag_id) return;
     activeRfidTag.current = null;
@@ -131,6 +181,7 @@ export default function App() {
   const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
 
   const chooseProduct = (product: Product) => {
+    lastManualSelectionAt.current = Date.now();
     selectionSource.current = { kind: "touch" };
     activeRfidTag.current = null;
     setRfidFeedback("Touchscreen selection active.");
@@ -139,6 +190,7 @@ export default function App() {
     setFeedback("");
   };
   const chooseColor = (color: string) => {
+    lastManualSelectionAt.current = Date.now();
     selectionSource.current = { kind: "touch" };
     activeRfidTag.current = null;
     setRfidFeedback("Touchscreen selection active.");
@@ -147,6 +199,7 @@ export default function App() {
     if (match) setSelectedVariantId(match.id);
   };
   const chooseSize = (size: string) => {
+    lastManualSelectionAt.current = Date.now();
     selectionSource.current = { kind: "touch" };
     activeRfidTag.current = null;
     setRfidFeedback("Touchscreen selection active.");
@@ -162,13 +215,43 @@ export default function App() {
     setCart((current) => changeCartQuantity(current, line.productId, line.variantId, delta, variant.stock));
   };
   const removeLine = (line: CartLine) => setCart((current) => current.filter((item) => item.productId !== line.productId || item.variantId !== line.variantId));
+  const addSelectedToOutfit = () => setOutfit((current) => putOutfitPiece(current, selectedProduct, selectedVariant));
+  const endSession = () => { sessionActive.current = false; onEnd(); };
+  const recommendations = recommendProducts(products, outfit, cart, selectedProduct.id);
+  const requestHelp = async () => {
+    if (assistanceBusy || assistance?.status === "pending") return;
+    setAssistanceBusy(true);
+    setAssistanceFeedback("");
+    try {
+      const event = await requestAssistance(session.id);
+      if (sessionActive.current) {
+        setAssistance(event);
+        setAssistanceFeedback("Your request has been sent to the local staff demo feed.");
+      }
+    } catch (error) {
+      if (sessionActive.current) setAssistanceFeedback(error instanceof Error ? error.message : "Assistance could not be requested while offline.");
+    } finally { if (sessionActive.current) setAssistanceBusy(false); }
+  };
+  const cancelHelp = async () => {
+    if (!assistance || assistance.status !== "pending") return;
+    try {
+      const response = await fetch(`/api/dev/assistance/requests/${encodeURIComponent(assistance.id)}/cancel`, { method: "POST" });
+      if (!response.ok) throw new Error("The assistance service is unavailable.");
+      const event: AssistanceEvent = await response.json();
+      if (sessionActive.current) { setAssistance(event); setAssistanceFeedback("Assistance request cancelled."); }
+    } catch (error) {
+      if (sessionActive.current) setAssistanceFeedback(error instanceof Error ? error.message : "Could not cancel the request.");
+    }
+  };
+  const continueSession = () => { lastActivityAt.current = Date.now(); setSecondsRemaining(Math.ceil(sessionTimeoutMs(import.meta.env.VITE_SESSION_TIMEOUT_MS) / 1000)); };
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="SmartFit home"><span className="brand-mark">S</span><span>smartfit<span className="brand-light">.mirror</span></span></a>
-        <div className="topbar-right"><span className="room-label"><span className="live-dot" /> FITTING ROOM 01</span><span className="system-status" aria-live="polite"><span className={"status-dot status-" + apiStatus} /> API {apiStatus}</span></div>
+        <div className="topbar-right"><span className="session-indicator" data-session-id={session.id}><span className="live-dot" /> FITTING · {session.id.slice(0, 12)}</span><span className="system-status" aria-live="polite"><span className={"status-dot status-" + apiStatus} /> API {apiStatus}</span><button className="end-session-button" type="button" onClick={endSession}>End fitting</button></div>
       </header>
+      {secondsRemaining <= 60 && <div className="timeout-warning" role="alert"><span>Your fitting will reset in {secondsRemaining}s after inactivity.</span><button type="button" onClick={continueSession}>Continue fitting</button><button type="button" onClick={endSession}>End now</button></div>}
       <div className="workspace">
         <section className="mirror-column" aria-label="Camera fitting view">
           <div className={"mirror-stage " + (camera.status === "active" ? "camera-active" : "")}>
@@ -214,6 +297,7 @@ export default function App() {
             <img className="product-swatch" src={product.images.thumbnail} alt="" /><span className="product-info"><span className="product-category">{product.category} · {product.variants.length} variants</span><span className="product-name">{product.name}</span><span className="product-detail">{product.description}</span></span><span className="product-price">{currency(product.price, product.currency)}</span>
           </button>)}</div>
           <section className="selected-panel" aria-label="Selected product details"><div className="selected-heading"><div><p className="eyebrow">YOUR SELECTION</p><h2>{selectedProduct.name}</h2></div><span className="selected-price">{currency(selectedProduct.price, selectedProduct.currency)}</span></div>
+            <p className="active-garment-note">Active try-on garment · {outfit.some((piece) => piece.productId === selectedProduct.id) ? "in your outfit" : "not added to outfit"}</p>
             <p className="selected-description">{selectedProduct.description}</p>
             <p className="try-on-message" role="status" data-testid="try-on-status">
               {!selectedGarment ? "Virtual try-on is not available for this item yet."
@@ -227,16 +311,20 @@ export default function App() {
             <span className="field-label" id="color-label">Color</span><div className="color-options" role="group" aria-labelledby="color-label">{colors.map((variant) => { const out = !selectedProduct.variants.some((item) => item.color === variant.color && item.stock > 0); return <button key={variant.color} type="button" className={"color-option " + (selectedVariant.color === variant.color ? "chosen" : "")} style={{ "--swatch": variant.color } as React.CSSProperties} disabled={out} aria-label={variant.colorName + (out ? ", unavailable" : "")} aria-pressed={selectedVariant.color === variant.color} onClick={() => chooseColor(variant.color)}><span /></button>; })}<span className="variant-name">{selectedVariant.colorName}</span></div>
             <label className="field-label" htmlFor="size-choice">Size</label><select id="size-choice" aria-label="Size" value={selectedVariant.size} onChange={(event) => chooseSize(event.target.value)}>{[...new Set(selectedProduct.variants.map((variant) => variant.size))].map((size) => { const variant = colorVariants.find((item) => item.size === size); return <option key={size} value={size} disabled={!variant || variant.stock < 1}>{size}{variant && variant.stock < 1 ? " — sold out" : variant && variant.stock <= 2 ? " — only " + variant.stock + " left" : ""}</option>; })}</select>
             <div className="stock-line" aria-live="polite">{selectedVariant.stock > 0 ? selectedVariant.stock <= 2 ? "Only " + selectedVariant.stock + " left in this size" : "In stock" : "This color and size are unavailable"}</div>
-            <button className="add-button" type="button" onClick={addToBag} disabled={selectedVariant.stock < 1}>Add to bag <span aria-hidden="true">+</span></button><p className="action-feedback" role="status">{feedback}</p>
+            <div className="selection-actions"><button className="secondary-action" type="button" onClick={addSelectedToOutfit} disabled={selectedVariant.stock < 1}>{outfit.some((piece) => piece.category === selectedProduct.category) ? "Replace outfit piece" : "Add to outfit"}</button><button className="add-button" type="button" onClick={addToBag} disabled={selectedVariant.stock < 1}>Add to bag <span aria-hidden="true">+</span></button></div><p className="action-feedback" role="status">{feedback}</p>
           </section>
+          <section className="outfit-panel" aria-label="Current outfit"><div className="bag-heading"><span>YOUR OUTFIT</span><span>{outfit.length} {outfit.length === 1 ? "PIECE" : "PIECES"}</span></div>
+            {outfit.length === 0 ? <p className="bag-empty">Add a product to build your outfit. The selected item is the active try-on garment.</p> : <div className="outfit-list">{outfit.map((piece) => { const product = products.find((item) => item.id === piece.productId)!; const variant = product.variants.find((item) => item.id === piece.variantId)!; const active = product.id === selectedProduct.id; return <div className={"outfit-piece " + (active ? "outfit-piece-active" : "")} key={piece.category}><button type="button" onClick={() => { setCategory(product.category); chooseProduct(product); const nextVariant = product.variants.find((item) => item.id === piece.variantId); if (nextVariant) setSelectedVariantId(nextVariant.id); }}> {product.name}<small>{variant.colorName} · Size {variant.size}{active ? " · Active try-on" : ""}</small></button><button type="button" aria-label={"Remove " + product.name + " from outfit"} onClick={() => setOutfit((current) => removeOutfitPiece(current, piece.category))}>Remove</button></div>; })}</div>}
+          </section>
+          {recommendations.length > 0 && <section className="recommendations-panel" aria-label="Recommended additions"><p className="eyebrow">COMPLETE THE LOOK</p>{recommendations.map(({ product, reason }) => <div className="recommendation" key={product.id}><div><strong>{product.name}</strong><small>{reason}</small></div><button type="button" onClick={() => { const variant = product.variants.find((item) => item.stock > 0); if (variant) { setCategory(product.category); chooseProduct(product); setSelectedVariantId(variant.id); setOutfit((current) => putOutfitPiece(current, product, variant)); } }}>Add piece</button></div>)}</section>}
           <section className="bag-panel" aria-label="Shopping bag"><div className="bag-heading"><span>YOUR BAG</span><span>{cartCount} {cartCount === 1 ? "ITEM" : "ITEMS"}</span></div>
             {cart.length === 0 ? <p className="bag-empty">Your bag is waiting for something good.</p> : <div className="bag-items">{cart.map((line) => { const product = products.find((item) => item.id === line.productId); const variant = product?.variants.find((item) => item.id === line.variantId); if (!product || !variant) return null; return <div className="bag-item" key={line.productId + ":" + line.variantId}><img src={product.images.thumbnail} alt="" /><span className="bag-item-info">{product.name}<small>{variant.colorName} · Size {variant.size}</small></span><div className="quantity-control" aria-label={product.name + " quantity"}><button type="button" aria-label="Decrease quantity" disabled={line.quantity <= 1} onClick={() => updateQuantity(line, variant, -1)}>−</button><span>{line.quantity}</span><button type="button" aria-label="Increase quantity" disabled={line.quantity >= variant.stock} onClick={() => updateQuantity(line, variant, 1)}>+</button></div><b>{currency(line.unitPrice * line.quantity, product.currency)}</b><button className="remove-line" type="button" aria-label={"Remove " + product.name} onClick={() => removeLine(line)}>×</button></div>; })}</div>}
             <div className="bag-total"><span>SUBTOTAL</span><strong>{currency(subtotal, STORE_CURRENCY)}</strong></div>
           </section>
-          <p className="session-note">A little help? Our team is just around the corner.</p>
+          <section className="assistance-panel" aria-label="Staff assistance"><div><p className="eyebrow">NEED A HAND?</p><h2>Request assistance</h2><p>A staff member can see this request in the local demo feed.</p></div>{assistance?.status === "pending" ? <button type="button" onClick={() => void cancelHelp()}>Cancel request</button> : <button type="button" disabled={assistanceBusy} onClick={() => void requestHelp()}>{assistanceBusy ? "Sending…" : "Request assistance"}</button>}<p className="assistance-feedback" role="status">{assistanceFeedback || (assistance?.status === "pending" ? "A staff member has been notified." : "")}</p></section>
         </aside>
       </div>
-      <footer className="footer"><span>SMARTFIT · A BETTER WAY TO FIND YOUR FIT</span><span>LOCAL DEVELOPMENT BUILD 0.2.0</span></footer>
+      <footer className="footer"><span>SMARTFIT · A BETTER WAY TO FIND YOUR FIT</span><span>SESSION STARTED {new Date(session.startedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · LOCAL DEVELOPMENT BUILD 0.3.0</span></footer>
     </main>
   );
 }

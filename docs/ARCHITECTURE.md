@@ -5,7 +5,7 @@ Support a lightweight local prototype now and a multi-mirror, multi-store deploy
 
 Current environment: Windows 11, 8 GB RAM, integrated graphics, browser + local backend, free/open-source dependencies. Avoid mandatory cloud inference, GPU, Docker, Redis, or a database server in MVP.
 
-## Current implementation (Sprint 4)
+## Current implementation (Sprint 5 in progress)
 
 ~~~mermaid
 flowchart LR
@@ -30,7 +30,17 @@ flowchart LR
   Hub -->|"normalized event"| WS["/api/ws/mirror"]
 ~~~
 
-The catalog, selection, and cart are frontend in-memory state. FastAPI currently supplies health and the environment-gated development event ingress/WebSocket. There is no database, backend catalog/session service, presence sensor, or physical reader. The camera and pose pipeline remain browser-local.
+The synthetic catalog, fitting session, selection, outfit, cart, and customer assistance display state live in the browser. An active fitting session is a mount boundary: ending or timing out unmounts camera, pose, RFID, outfit, cart, and feedback state. Camera and pose processing remain browser-local. FastAPI supplies health, environment-gated RFID event ingress/WebSocket, and a bounded in-memory staff assistance feed. There is no database, backend catalog/session/cart service, presence sensor, or physical reader. Assistance event timestamps and session IDs are retained only in the running API process.
+
+### Session shopping domains
+
+`features/session/sessionDomain.ts` creates unique local session IDs and timestamps, one outfit item per category, and deterministic recommendations. The current selected product/variant is the active try-on garment; selecting a catalog item, outfit piece, or RFID-mapped variant updates the same selection. Unsupported bottoms and outerwear remain clearly labelled as unavailable for 2D try-on. Outfit and session cart are transient and are cleared by unmount on manual end or inactivity timeout.
+
+Meaningful pointer, keyboard, input, and accepted RFID activity reset the inactivity clock. Its default is 15 minutes; `VITE_SESSION_TIMEOUT_MS` can set a local value of at least 10 seconds for demonstrations. A 60-second warning offers **Continue fitting**. Pose motion does not reset the timeout. Ending or timing out the session unmounts `useCamera` and `usePoseTracking`, releasing camera tracks and disposing the worker through their existing cleanup paths. Late assistance responses are ignored after the session ends.
+
+Recommendations are deterministic rules over outfit categories, selected product, cart contents, and variant stock. The implementation prefers a complementary top/bottom and a layer where available, excludes selected/outfit/cart products, and shows the reason next to each suggestion. It does not call an external service.
+
+Customer assistance posts a session ID to `POST /api/dev/assistance/requests`. FastAPI creates a timestamped in-memory event and deduplicates a pending event for that session. Staff can observe requests through `GET /api/dev/assistance/requests` or the FastAPI docs; `POST /api/dev/assistance/requests/{event_id}/resolve` resolves one. The customer can cancel a pending request through the matching `/cancel` action. This is a local demo feed, not persistent storage or a production notification system.
 
 ## Future logical system (planned, not implemented)
 ~~~mermaid
@@ -82,7 +92,7 @@ Create folders when a sprint needs them; avoid empty scaffolding.
 
 **AR engine:** initialize/processFrame/updateGarment/resize/dispose interface; separate pose inference from garment layout; normalized landmarks and confidence thresholds; garment anchor metadata; transparent 2D assets first.
 
-**Future FastAPI:** catalog and variant lookup, fitting sessions, server-side RFID mapping, cart and assistance APIs. The current API only has health plus the development event ingress and single-mirror WebSocket described below. Add tenant/store authorization and analytics in B2B phase.
+**Future FastAPI:** catalog and variant lookup, persisted fitting sessions, server-side RFID mapping, and persistent cart/assistance APIs. The current API has health, the development event ingress and single-mirror WebSocket, plus the in-memory development assistance feed described above. Add tenant/store authorization and analytics in B2B phase.
 
 **Future device gateway:** vendor adapters translate inputs into stable events. The current implementation has no separate gateway package; its simulator posts to the FastAPI dev route. Example normalized payload:
 ~~~json

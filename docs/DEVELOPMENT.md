@@ -120,7 +120,19 @@ With both terminals running, open the simulator panel, detect a tag, remove it, 
 
 ### Sprint 4 local verification record — 2026-12-22
 
-In the local Chrome preview, FastAPI reported online and the mirror WebSocket reported connected. Detecting `DEMO-TAG-LINEN-OAT-M` selected Relaxed linen shirt, Oat, size M. Repeating the same read kept the same status and selection. The unknown-tag control showed “Unrecognized demo tag. Please select an item manually.” Tag removal returned the status to “No active RFID tag.” Disconnect/reconnect changed the connection status and restored the controls without reloading. Stopping FastAPI showed disconnected while the catalog stayed available; selecting Studio cotton tee worked while offline. Restarting FastAPI automatically reconnected the WebSocket and kept the touchscreen selection. Automated frontend tests cover cart independence and touchscreen precedence; automated camera/pose regression coverage also passed. A live camera/pose walkthrough was not repeated in this Sprint 4 pass. No physical reader is available.
+In the local Chrome preview, FastAPI reported online and the mirror WebSocket reported connected. Detecting `DEMO-TAG-LINEN-OAT-M` selected Relaxed linen shirt, Oat, size M. Repeating the same read kept the same status and selection. The unknown-tag control showed “Unrecognized demo tag. Please select an item manually.” Tag removal returned the status to “No active RFID tag.” Disconnect/reconnect changed the connection status and restored the controls without reloading. Stopping FastAPI showed disconnected while the catalog stayed available; selecting Studio cotton tee worked while offline. Restarting FastAPI automatically reconnected the WebSocket and kept the touchscreen selection. The user later confirmed a live walkthrough of camera, pose, garment preview, and RFID product switching. No physical reader is available.
+
+## Sprint 5 customer journey
+
+The app opens on an idle fitting-room screen. **Start fitting** creates a unique local session ID and timestamp. The session owns selection, one outfit piece per category, cart, and assistance state; **End fitting** or inactivity unmounts these states and stops camera/pose resources. The default timeout is 15 minutes. Set `$env:VITE_SESSION_TIMEOUT_MS = "30000"` in the Vite terminal for a shorter local timeout (minimum 10 seconds); the app shows a warning for the final 60 seconds and offers **Continue fitting**. Pointer, keyboard, text input, and accepted RFID events reset the timer, while pose movement does not.
+
+Use **Add to outfit** to add or replace a product in its category. Selecting another outfit piece makes it the active try-on garment. Only the linen shirt and cotton tee have 2D overlays; bottoms and outerwear show the existing unsupported try-on message. Add-to-bag remains separate from outfit membership. Cart state disappears when the session ends.
+
+The **Complete the look** suggestions use fixed category rules and available catalog stock. They exclude selected, outfit, and cart products and display a short explanation.
+
+**Request assistance** sends a timestamped session event to the local API. A second pending request from the same session is deduplicated. The staff-visible demo feed is `GET http://127.0.0.1:8000/api/dev/assistance/requests`; staff can resolve an event with `POST /api/dev/assistance/requests/{event_id}/resolve`, and the customer can cancel their pending event in the mirror. Events exist only in API memory and are not sent to a real staff device.
+
+Sprint 4's final camera/pose/garment/RFID product-switch walkthrough was manually confirmed by the user. Sprint 5's complete start-to-end journey still needs a final user walkthrough; automated tests are not a substitute for a real webcam check.
 
 Run backend smoke tests from `services/api` with the virtual environment active:
 ~~~powershell
