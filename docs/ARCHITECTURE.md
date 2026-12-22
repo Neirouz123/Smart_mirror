@@ -5,7 +5,34 @@ Support a lightweight local prototype now and a multi-mirror, multi-store deploy
 
 Current environment: Windows 11, 8 GB RAM, integrated graphics, browser + local backend, free/open-source dependencies. Avoid mandatory cloud inference, GPU, Docker, Redis, or a database server in MVP.
 
-## Logical system
+## Current implementation (Sprint 4)
+
+~~~mermaid
+flowchart LR
+  subgraph Browser["React mirror browser"]
+    Catalog["Synthetic catalog"]
+    App["Selection + in-memory bag"]
+    Camera["Camera + pose/garment pipeline"]
+    Sim["Dev RFID simulator"]
+    Validate["Strict TypeScript event validation"]
+    Map["Synthetic tag mapping"]
+    Catalog --> App
+    Camera --> App
+    Sim -->|"HTTP POST normalized event"| API
+    WS --> Validate --> Map --> App
+  end
+  subgraph API["Local FastAPI process"]
+    Health["GET /api/health"]
+    Ingress["Dev event route: validate, dedupe, order"]
+    Hub["Single active mirror WebSocket"]
+    Ingress --> Hub
+  end
+  Hub -->|"normalized event"| WS["/api/ws/mirror"]
+~~~
+
+The catalog, selection, and cart are frontend in-memory state. FastAPI currently supplies health and the environment-gated development event ingress/WebSocket. There is no database, backend catalog/session service, presence sensor, or physical reader. The camera and pose pipeline remain browser-local.
+
+## Future logical system (planned, not implemented)
 ~~~mermaid
 flowchart LR
   subgraph Mirror["Mirror browser"]
@@ -31,7 +58,7 @@ flowchart LR
 
 **Latency decision:** camera capture, pose inference, and overlay rendering run in the browser. The backend handles business data and discrete events. Do not stream camera frames to FastAPI for the live AR loop.
 
-## Target monorepo
+## Future target monorepo
 ~~~text
 smartfit/
 ├── apps/
@@ -50,28 +77,32 @@ smartfit/
 
 Create folders when a sprint needs them; avoid empty scaffolding.
 
-## Responsibilities
+## Planned responsibilities
 **Mirror web:** explicit camera permission, camera lifecycle, mirrored preview, local inference, synchronized rendering, UI/session state. Camera frames remain local by default.
 
 **AR engine:** initialize/processFrame/updateGarment/resize/dispose interface; separate pose inference from garment layout; normalized landmarks and confidence thresholds; garment anchor metadata; transparent 2D assets first.
 
-**FastAPI:** catalog and variant lookup, fitting sessions, RFID mapping, device event ingestion, WebSocket broadcast, cart and assistance APIs. Add tenant/store authorization and analytics in B2B phase.
+**Future FastAPI:** catalog and variant lookup, fitting sessions, server-side RFID mapping, cart and assistance APIs. The current API only has health plus the development event ingress and single-mirror WebSocket described below. Add tenant/store authorization and analytics in B2B phase.
 
-**Device gateway:** vendor adapters translate inputs into stable events. Example:
+**Future device gateway:** vendor adapters translate inputs into stable events. The current implementation has no separate gateway package; its simulator posts to the FastAPI dev route. Example normalized payload:
 ~~~json
 {
   "event_type": "rfid.tag_detected",
-  "reader_id": "reader-demo-01",
-  "tag_id": "EPC-DEMO-0001",
-  "occurred_at": "2026-01-01T10:00:00Z"
+  "event_id": "demo-event-0001",
+  "reader_id": "demo-reader-01",
+  "tag_id": "DEMO-TAG-LINEN-OAT-M",
+  "sequence": 1,
+  "occurred_at": "2026-12-22T10:00:00Z"
 }
 ~~~
-The timestamp is illustrative. Production events use actual UTC timestamps and validated device identities. Simulator and physical reader implement the same contract.
+Use the same shape with `rfid.tag_lost`. Identifiers above are synthetic; they are not EPCs from a physical tag.
 
 ## Data model
-MVP: Product, ProductVariant, RFIDMapping, FittingSession, SessionSelection, CartItem. Use synthetic catalog data. Do not collect customer names, emails, biometric identifiers, or images for MVP.
+**Current:** `Product` and `ProductVariant` are defined in the frontend catalog; tag-to-variant demo mappings live in `features/rfid/tagMapping.ts`; cart lines and selection are in-memory frontend state. No persistence or backend catalog mapping exists. Use synthetic catalog data. Do not collect customer names, emails, biometric identifiers, or images for MVP.
 
-B2B: Retailer/Tenant, Store, MirrorDevice, StoreInventory, StaffUser/Role, aggregated analytics. Enforce tenant/store boundaries server-side before a multi-retailer pilot.
+**Future:** RFIDMapping, FittingSession, SessionSelection, and CartItem can move server-side if persistence or session APIs are introduced. This is not part of the current implementation.
+
+**Future B2B:** Retailer/Tenant, Store, MirrorDevice, StoreInventory, StaffUser/Role, aggregated analytics. Enforce tenant/store boundaries server-side before a multi-retailer pilot.
 
 ## Technology choices
 | Concern | MVP | Upgrade path |
@@ -82,9 +113,9 @@ B2B: Retailer/Tenant, Store, MirrorDevice, StoreInventory, StaffUser/Role, aggre
 | Rendering | Canvas 2D | WebGL / Three.js / 3D assets |
 | Backend | FastAPI | Split services only if justified |
 | Events | REST + WebSocket | Broker only if scale requires |
-| Persistence | JSON fixtures, then SQLite | PostgreSQL |
+| Persistence | None; synthetic catalog and cart are in-memory | SQLite, then PostgreSQL if required |
 | Cache | None | Redis only with measured need |
-| Devices | Simulator + adapter contract | Vendor SDK / edge gateway |
+| Devices | Development-only local simulator; no physical reader | Vendor SDK / edge gateway |
 | Packaging | Local processes | Docker / edge appliance |
 | Hosting | Local development | Sponsor-approved cloud/on-prem |
 
@@ -109,7 +140,7 @@ The current mirror app lives in `apps/mirror-web/src`. `catalog.ts` defines type
 
 `useCamera.ts` owns a single media stream, requests a modest 640×480 user-facing video stream with audio disabled, stops tracks on user action, hidden-tab transition, and unmount, and handles permission/device errors and track termination. Camera processing remains in the browser. The preview is not sent to the FastAPI service.
 
-The only implemented backend route is the local health check. The intended future device event envelope is a contract only; there is no simulator, reader adapter, RFID tag mapping, or physical RFID integration. No fake physical tag IDs are configured.
+At Sprint 1, the only backend route was the health check. The current backend also provides the development-gated Sprint 4 event ingress and mirror WebSocket. It has no catalog/session/cart API or physical RFID integration; demo mappings and synthetic IDs are in the frontend.
 
 ## Sprint 2 pose tracking implementation
 
@@ -133,8 +164,12 @@ Known limits: this is a flat 2D silhouette, not size-accurate fitting; calibrati
 
 ## Sprint 4 RFID device events
 
-`services/api/app/device_events.py` defines the vendor-neutral discriminated Pydantic contract. Events contain exactly `event_type`, `event_id`, `reader_id`, `tag_id`, and `occurred_at`. Types are `rfid.tag_detected` and `rfid.tag_lost`; identifiers are nonblank bounded strings, extra fields are rejected, and timestamps must be ISO 8601 strings with UTC offset. `POST /api/dev/rfid/events` validates and deduplicates the event ID in a bounded 512-entry in-memory cache, then broadcasts the JSON event to the single active `GET /api/ws/mirror` subscriber. Repeated event IDs return accepted/duplicate without broadcasting. The cache and device connection are process-local and reset when the API restarts.
+`services/api/app/device_events.py` defines the vendor-neutral discriminated Pydantic contract. Events contain exactly `event_type`, `event_id`, `reader_id`, `tag_id`, `sequence`, and `occurred_at`. Types are `rfid.tag_detected` and `rfid.tag_lost`; identifiers are nonblank bounded strings, `sequence` is a positive safe integer, extra fields are rejected, and timestamps must be ISO 8601 strings with UTC offset. `POST /api/dev/rfid/events` validates, deduplicates event IDs in a bounded 512-entry in-memory cache, and rejects a sequence that is not greater than the latest accepted sequence for that reader. Accepted events are broadcast to the single active `GET /api/ws/mirror` subscriber. Repeated event IDs return accepted/duplicate without broadcasting; stale sequences return `accepted: false`. The cache and sequence watermark are process-local and reset when the API restarts.
 
-The simulator is enabled only when `SMARTFIT_ENABLE_RFID_SIMULATOR=true`; the ingress otherwise responds 404. The Vite development build alone renders simulator controls. The browser subscribes to the mirror WebSocket and retries a dropped connection with exponential backoff capped at five seconds. Events are validated again in TypeScript before use. The frontend mapping in `features/rfid/tagMapping.ts` joins clearly synthetic tag labels to existing catalog product and variant IDs; the catalog itself is not copied. Detection of the active tag is idempotent, event IDs are deduplicated in the client, stale timestamps are ignored, and a loss event clears only the selection owned by its current tag. Touchscreen product/color/size changes take ownership of the same existing selection state. Cart state is not coupled to tag presence.
+The simulator is enabled only when `SMARTFIT_ENABLE_RFID_SIMULATOR=true`; the ingress otherwise responds 404. The Vite development build alone renders simulator controls. The browser subscribes to the mirror WebSocket and retries a dropped connection with exponential backoff capped at five seconds. Events are validated again in TypeScript before use. The frontend mapping in `features/rfid/tagMapping.ts` joins synthetic tag labels to existing catalog product and variant IDs; the catalog itself is not copied.
 
-The demo labels are `DEMO-TAG-LINEN-OAT-M` (linen shirt, Oat, M), `DEMO-TAG-TEE-SAGE-M` (cotton tee, Sage, M), and `DEMO-TAG-TROUSER-CHARCOAL-L` (wide trouser, Charcoal, L), emitted by `demo-reader-01`. They are synthetic development identifiers and do not represent real EPC values or connected hardware. A future vendor adapter should translate its reader SDK callbacks into this same five-field contract and deliver them through an explicitly configured transport; no vendor package or physical device is currently present.
+**Ordering rules:** `sequence` is authoritative within one `reader_id`; the reader adapter must increase it for every detected or lost event and preserve monotonicity across WebSocket reconnects. The backend and browser reject a sequence less than or equal to the latest accepted sequence for that reader. This handles equal timestamps and timestamp disorder from the same reader. `event_id` deduplication handles redelivery of one event; the sequence check also catches a repeated read assigned a new event ID but an old sequence. When events switch to a different reader ID, the browser uses `occurred_at` to reject an event older than the latest accepted cross-reader event. A reader process that cannot preserve its sequence after restart must use a new reader ID for that session. Both dedupe caches are bounded at 512 entries; the sequence watermark remains effective after an event ID leaves the cache.
+
+A `rfid.tag_lost` event clears only when both its reader ID and tag ID match the currently active RFID tag, and only clears the selected variant if RFID still owns selection. A newer tag detection prevents an older tag loss from clearing it. Touchscreen product/color/size changes take ownership of the same selection state; a later fresh RFID detection can take ownership again. Cart state is not coupled to tag presence. The local mirror currently has one simulator reader and one active WebSocket client.
+
+The demo labels are `DEMO-TAG-LINEN-OAT-M` (linen shirt, Oat, M), `DEMO-TAG-TEE-SAGE-M` (cotton tee, Sage, M), and `DEMO-TAG-TROUSER-CHARCOAL-L` (wide trouser, Charcoal, L), emitted by `demo-reader-01`. They are synthetic development identifiers and do not represent real EPC values or connected hardware. A future vendor adapter should translate its reader SDK callbacks into this same six-field contract and deliver them through an explicitly configured transport; no vendor package or physical device is currently present.

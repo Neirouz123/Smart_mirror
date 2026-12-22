@@ -95,7 +95,7 @@ cd apps/mirror-web
 npm run dev
 ~~~
 
-The backend accepts the normalized five-field event below (the `event_type` is a discriminator):
+The backend accepts the normalized six-field event below (the `event_type` is a discriminator). `sequence` is a positive, monotonically increasing safe integer for that `reader_id`:
 
 ~~~json
 {
@@ -103,11 +103,12 @@ The backend accepts the normalized five-field event below (the `event_type` is a
   "event_id": "demo-event-001",
   "reader_id": "demo-reader-01",
   "tag_id": "DEMO-TAG-LINEN-OAT-M",
+  "sequence": 1,
   "occurred_at": "2026-12-22T12:00:00Z"
 }
 ~~~
 
-Tag loss uses the same shape with `"event_type": "rfid.tag_lost"`. The server rejects unknown event types, extra fields, blank/oversized identifiers, non-string timestamps, and timestamps without UTC offset. Event IDs are deduplicated in a bounded in-memory cache; duplicate IDs are accepted as duplicates and are not broadcast. Repeated reads with distinct IDs are also idempotent in the mirror while the same tag remains active. Loss only clears a selection if that tag still owns it; touchscreen selection takes ownership, and the cart is independent of tag presence. Unknown tags show recoverable feedback without changing the product or blocking manual browsing. The browser validates WebSocket messages and retries an interrupted connection with exponential backoff capped at five seconds.
+Tag loss uses the same shape with `"event_type": "rfid.tag_lost"` and the next sequence. The server rejects unknown event types, extra fields, blank/oversized identifiers, non-string timestamps, and timestamps without UTC offset. Event IDs are deduplicated in a bounded in-memory cache; duplicate IDs are accepted as duplicates and are not broadcast. Sequences must increase even when timestamps tie or arrive out of order. A lower/equal sequence is rejected with `stale: true`; the browser also checks sequence numbers before changing selection. Repeated reads with distinct event IDs are idempotent while the same reader/tag is active. A loss from an older tag cannot clear a newer tag's selection. Touchscreen selection takes ownership, and the cart is independent of tag presence. Unknown tags show recoverable feedback without changing the product or blocking manual browsing. Each simulator page session uses its own synthetic reader ID suffix so a page reload starts a fresh sequence stream. A physical adapter should keep sequence monotonic across WebSocket reconnects and use a new reader ID if it must reset its sequence. The browser validates WebSocket messages and retries an interrupted connection with exponential backoff capped at five seconds.
 
 Three synthetic demo identifiers map to existing catalog variants:
 

@@ -58,11 +58,36 @@ describe("SmartFit customer experience", () => {
   it("selects mapped RFID variants and keeps cart independent from tag loss", async () => {
     render(<App />);
     await screen.findByText("RFID demo simulator · connected");
-    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-1", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", occurred_at: "2026-12-22T12:00:00Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-1", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", sequence: 1, occurred_at: "2026-12-22T12:00:00Z" });
     expect(await screen.findByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Size" })).toHaveValue("M");
     await userEvent.setup().click(screen.getByRole("button", { name: /Add to bag/ }));
-    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-2", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", occurred_at: "2026-12-22T12:00:01Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-2", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", sequence: 2, occurred_at: "2026-12-22T12:00:01Z" });
+    expect(screen.getByText("Sage · Size M")).toBeInTheDocument();
+    expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
+  });
+
+  it("preserves cart contents and touchscreen selection through tag loss and simulator reconnect", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "flow-detect", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", sequence: 1, occurred_at: "2026-12-22T12:00:00Z" });
+    expect(await screen.findByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Add to bag/ }));
+
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "flow-loss", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", sequence: 2, occurred_at: "2026-12-22T12:00:01Z" });
+    expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
+    expect(screen.getByText("Sage · Size M")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Everyday wide trouser/ }));
+    expect(screen.getByRole("heading", { name: "Everyday wide trouser" })).toBeInTheDocument();
+    expect(screen.getByText("Touchscreen selection active.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Disconnect simulator" }));
+    expect(await screen.findByText("RFID demo simulator · disconnected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reconnect simulator" }));
+    expect(await screen.findByText("RFID demo simulator · connected")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Everyday wide trouser" })).toBeInTheDocument();
+    expect(screen.getByText("Touchscreen selection active.")).toBeInTheDocument();
     expect(screen.getByText("Sage · Size M")).toBeInTheDocument();
     expect(screen.getByLabelText("1 items in bag")).toBeInTheDocument();
   });
@@ -70,13 +95,26 @@ describe("SmartFit customer experience", () => {
   it("keeps touchscreen selection after stale tag loss and reports unknown tags", async () => {
     const user = userEvent.setup(); render(<App />);
     await screen.findByText("RFID demo simulator · connected");
-    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-3", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", occurred_at: "2026-12-22T12:00:00Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-3", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 1, occurred_at: "2026-12-22T12:00:00Z" });
     await user.click(screen.getByRole("button", { name: /Studio cotton tee/ }));
-    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-4", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", occurred_at: "2026-12-22T12:00:01Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "evt-4", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 2, occurred_at: "2026-12-22T12:00:01Z" });
     expect(screen.getByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
     expect(screen.getByText("Touchscreen selection active.")).toBeInTheDocument();
-    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-5", reader_id: "demo-reader-01", tag_id: "DEMO-UNKNOWN", occurred_at: "2026-12-22T12:00:02Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "evt-5", reader_id: "demo-reader-01", tag_id: "DEMO-UNKNOWN", sequence: 3, occurred_at: "2026-12-22T12:00:02Z" });
     expect(await screen.findByText("Unrecognized demo tag. Please select an item manually.")).toBeInTheDocument();
+  });
+
+  it("orders equal-timestamp reads by sequence and ignores stale loss and detection events", async () => {
+    render(<App />);
+    await screen.findByText("RFID demo simulator · connected");
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "order-10", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 10, occurred_at: "2026-12-22T12:00:00Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "order-12", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-TEE-SAGE-M", sequence: 12, occurred_at: "2026-12-22T12:00:00Z" });
+    expect(await screen.findByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_lost", event_id: "stale-loss-11", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 11, occurred_at: "2026-12-22T12:01:00Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "stale-detect-9", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 9, occurred_at: "2026-12-22T12:02:00Z" });
+    MockSocket.instances[0].emit({ event_type: "rfid.tag_detected", event_id: "order-12", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 13, occurred_at: "2026-12-22T12:03:00Z" });
+    expect(screen.getByRole("heading", { name: "Studio cotton tee" })).toBeInTheDocument();
+    expect(screen.getByText("Detected Studio cotton tee · Sage, size M.")).toBeInTheDocument();
   });
 
   it("exposes simulator disconnect and reconnect controls without blocking the catalog", async () => {
@@ -98,13 +136,15 @@ describe("SmartFit customer experience", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/dev/rfid/events", expect.objectContaining({ method: "POST" })));
     const detectCall = vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/dev/rfid/events");
     const detectPayload = JSON.parse(String(detectCall?.[1]?.body));
-    expect(detectPayload).toMatchObject({ event_type: "rfid.tag_detected", reader_id: "demo-reader-01", tag_id: "DEMO-TAG-LINEN-OAT-M" });
+    expect(detectPayload).toMatchObject({ event_type: "rfid.tag_detected", tag_id: "DEMO-TAG-LINEN-OAT-M" });
+    expect(detectPayload.reader_id).toMatch(/^demo-reader-01-/);
+    expect(detectPayload.sequence).toBe(1);
     expect(detectPayload.occurred_at).toMatch(/Z$/);
     MockSocket.instances[0].emit(detectPayload);
     await user.click(screen.getByRole("button", { name: "Remove active tag" }));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/dev/rfid/events")).toHaveLength(2));
     const lossCall = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/dev/rfid/events")[1];
-    expect(JSON.parse(String(lossCall[1]?.body))).toMatchObject({ event_type: "rfid.tag_lost", tag_id: "DEMO-TAG-LINEN-OAT-M" });
+    expect(JSON.parse(String(lossCall[1]?.body))).toMatchObject({ event_type: "rfid.tag_lost", tag_id: "DEMO-TAG-LINEN-OAT-M", sequence: 2 });
   });
 
   it("shows the health service as offline when its request fails", async () => {

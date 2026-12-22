@@ -9,7 +9,7 @@ import { usePoseTracking } from "./features/pose/usePoseTracking";
 import { getGarmentConfig } from "./features/garments/garmentCatalog";
 import { GarmentOverlay, type GarmentAssetStatus } from "./features/garments/GarmentOverlay";
 import { useRfidEvents } from "./features/rfid/useRfidEvents";
-import { createDemoEvent, type RfidEvent } from "./features/rfid/rfidContract";
+import { createDemoEvent, DEMO_READER_ID, type RfidEvent } from "./features/rfid/rfidContract";
 import { DEMO_TAG_MAPPINGS, resolveDemoTag } from "./features/rfid/tagMapping";
 
 type ApiStatus = "checking" | "online" | "offline";
@@ -31,11 +31,15 @@ export default function App() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [feedback, setFeedback] = useState("");
   const [garmentAssetStatus, setGarmentAssetStatus] = useState<GarmentAssetStatus>("loading");
-  const selectionSource = useRef<{ kind: "touch" } | { kind: "rfid"; tagId: string }>({ kind: "touch" });
-  const activeRfidTag = useRef<string | null>(null);
+  const selectionSource = useRef<{ kind: "touch" } | { kind: "rfid"; readerId: string; tagId: string }>({ kind: "touch" });
+  const activeRfidTag = useRef<{ readerId: string; tagId: string } | null>(null);
   const latestRfidTimestamp = useRef(-Infinity);
+  const latestReaderId = useRef<string | null>(null);
+  const latestSequenceByReader = useRef(new Map<string, number>());
+  const demoSequence = useRef(0);
   const handledEventIds = useRef(new Set<string>());
   const [activeDemoTag, setActiveDemoTag] = useState("");
+  const [demoReaderId] = useState(() => `${DEMO_READER_ID}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`}`);
   const [demoTagId, setDemoTagId] = useState(DEMO_TAG_MAPPINGS[0].tagId);
   const [rfidFeedback, setRfidFeedback] = useState("No active RFID tag.");
 
@@ -62,18 +66,22 @@ export default function App() {
       if (oldest) handledEventIds.current.delete(oldest);
     }
     const timestamp = Date.parse(event.occurred_at);
-    if (timestamp < latestRfidTimestamp.current) return;
-    latestRfidTimestamp.current = timestamp;
+    const lastSequence = latestSequenceByReader.current.get(event.reader_id);
+    if (lastSequence !== undefined && event.sequence <= lastSequence) return;
+    if (latestReaderId.current !== null && latestReaderId.current !== event.reader_id && timestamp < latestRfidTimestamp.current) return;
+    latestSequenceByReader.current.set(event.reader_id, event.sequence);
+    latestReaderId.current = event.reader_id;
+    latestRfidTimestamp.current = Math.max(latestRfidTimestamp.current, timestamp);
     if (event.event_type === "rfid.tag_detected") {
       setActiveDemoTag(event.tag_id);
-      if (activeRfidTag.current === event.tag_id) return;
-      activeRfidTag.current = event.tag_id;
+      if (activeRfidTag.current?.readerId === event.reader_id && activeRfidTag.current.tagId === event.tag_id) return;
+      activeRfidTag.current = { readerId: event.reader_id, tagId: event.tag_id };
       const resolved = resolveDemoTag(event.tag_id);
       if (!resolved) {
         setRfidFeedback("Unrecognized demo tag. Please select an item manually.");
         return;
       }
-      selectionSource.current = { kind: "rfid", tagId: event.tag_id };
+      selectionSource.current = { kind: "rfid", readerId: event.reader_id, tagId: event.tag_id };
       setSelectedProductId(resolved.product.id);
       setSelectedVariantId(resolved.variant.id);
       setFeedback("");
@@ -81,9 +89,9 @@ export default function App() {
       return;
     }
     setActiveDemoTag((current) => current === event.tag_id ? "" : current);
-    if (activeRfidTag.current !== event.tag_id) return;
+    if (activeRfidTag.current?.readerId !== event.reader_id || activeRfidTag.current.tagId !== event.tag_id) return;
     activeRfidTag.current = null;
-    if (selectionSource.current.kind === "rfid" && selectionSource.current.tagId === event.tag_id) {
+    if (selectionSource.current.kind === "rfid" && selectionSource.current.readerId === event.reader_id && selectionSource.current.tagId === event.tag_id) {
       selectionSource.current = { kind: "touch" };
       setSelectedProductId(products[0].id);
       setSelectedVariantId(products[0].variants.find((variant) => variant.stock > 0)?.id ?? products[0].variants[0].id);
@@ -99,10 +107,18 @@ export default function App() {
       });
       if (!response.ok) throw new Error("Simulator API unavailable");
       const result: unknown = await response.json();
+      if (result && typeof result === "object" && "stale" in result && result.stale === true) {
+        setRfidFeedback("A stale RFID event was ignored.");
+        return;
+      }
       if (!result || typeof result !== "object" || !("accepted" in result) || result.accepted !== true) throw new Error("Invalid simulator response");
     } catch {
       setRfidFeedback("Simulator unavailable. Check that the local API is running with the demo simulator enabled.");
     }
+  };
+  const makeDemoEvent = (eventType: RfidEvent["event_type"], tagId: string) => {
+    demoSequence.current += 1;
+    return createDemoEvent(eventType, tagId, demoSequence.current, demoReaderId);
   };
 
   const visibleProducts = products.filter((product) => category === "all" || product.category === category);
@@ -187,9 +203,9 @@ export default function App() {
             <div className="rfid-controls">
               <label htmlFor="demo-rfid-tag">Demo tag</label>
               <select id="demo-rfid-tag" value={demoTagId} onChange={(event) => setDemoTagId(event.target.value)}>{DEMO_TAG_MAPPINGS.map((mapping) => { const item = resolveDemoTag(mapping.tagId); return <option key={mapping.tagId} value={mapping.tagId}>{item?.product.name} · {item?.variant.colorName} / {item?.variant.size}</option>; })}</select>
-              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(createDemoEvent("rfid.tag_detected", demoTagId)); }}>Detect tag</button>
-              <button type="button" disabled={!activeDemoTag || rfid.status !== "connected"} onClick={() => { if (activeDemoTag) void sendDemoEvent(createDemoEvent("rfid.tag_lost", activeDemoTag)); }}>Remove active tag</button>
-              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(createDemoEvent("rfid.tag_detected", "DEMO-TAG-UNKNOWN")); }}>Detect unknown tag</button>
+              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(makeDemoEvent("rfid.tag_detected", demoTagId)); }}>Detect tag</button>
+              <button type="button" disabled={!activeDemoTag || rfid.status !== "connected"} onClick={() => { if (activeDemoTag) void sendDemoEvent(makeDemoEvent("rfid.tag_lost", activeDemoTag)); }}>Remove active tag</button>
+              <button type="button" disabled={rfid.status !== "connected"} onClick={() => { void sendDemoEvent(makeDemoEvent("rfid.tag_detected", "DEMO-TAG-UNKNOWN")); }}>Detect unknown tag</button>
               {rfid.enabled ? <button type="button" onClick={rfid.disconnect}>Disconnect simulator</button> : <button type="button" onClick={rfid.reconnect}>Reconnect simulator</button>}
             </div>
             <p className="rfid-feedback" role="status">{rfidFeedback}</p>

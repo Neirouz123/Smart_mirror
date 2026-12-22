@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 
 
 class RfidEventBase(BaseModel):
@@ -17,6 +17,7 @@ class RfidEventBase(BaseModel):
     event_id: Annotated[StrictStr, Field(min_length=1, max_length=120)]
     reader_id: Annotated[StrictStr, Field(min_length=1, max_length=120)]
     tag_id: Annotated[StrictStr, Field(min_length=1, max_length=160)]
+    sequence: Annotated[StrictInt, Field(gt=0, le=9_007_199_254_740_991)]
     occurred_at: datetime
 
     @field_validator("event_id", "reader_id", "tag_id")
@@ -88,6 +89,7 @@ class MirrorConnections:
 connections = MirrorConnections()
 router = APIRouter()
 _seen_event_ids: OrderedDict[str, None] = OrderedDict()
+_latest_sequence_by_reader: dict[str, int] = {}
 _EVENT_ID_CACHE_SIZE = 512
 
 
@@ -112,9 +114,13 @@ async def publish_demo_event(event: RfidEvent) -> dict[str, bool]:
     if not simulator_enabled():
         raise HTTPException(status_code=404, detail="RFID simulator is disabled")
     if event.event_id in _seen_event_ids:
-        return {"accepted": True, "duplicate": True}
+        return {"accepted": True, "duplicate": True, "stale": False}
     _seen_event_ids[event.event_id] = None
     if len(_seen_event_ids) > _EVENT_ID_CACHE_SIZE:
         _seen_event_ids.popitem(last=False)
+    last_sequence = _latest_sequence_by_reader.get(event.reader_id, 0)
+    if event.sequence <= last_sequence:
+        return {"accepted": False, "duplicate": False, "stale": True}
+    _latest_sequence_by_reader[event.reader_id] = event.sequence
     await connections.publish(event)
-    return {"accepted": True, "duplicate": False}
+    return {"accepted": True, "duplicate": False, "stale": False}
