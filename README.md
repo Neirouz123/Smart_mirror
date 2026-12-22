@@ -1,6 +1,6 @@
 # SmartFit — Smart Retail Fitting Room
 
-SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 provides the responsive catalog and camera preview. Sprint 2 adds opt-in, browser-local single-person pose tracking. Sprint 3 adds a first 2D garment preview using that existing pose output. Sprint 4 adds a development-only RFID simulator and local device-event WebSocket. Sprint 5 is building a session-scoped customer fitting and shopping journey.
+SmartFit is a local-first smart mirror prototype for retail fitting rooms. Sprint 1 provides the responsive catalog and camera preview. Sprint 2 adds opt-in, browser-local single-person pose tracking. Sprint 3 adds a first 2D garment preview using that existing pose output. Sprint 4 adds a development-only RFID simulator and local device-event WebSocket. Sprint 5 delivers the accepted session-scoped customer fitting and shopping journey. The planned roadmap now continues with retailer foundations (Sprint 6), a 3D try-on MVP (Sprint 7), 3D quality/performance (Sprint 8), and pilot readiness (Sprint 9).
 
 ## Current features
 
@@ -116,7 +116,7 @@ Sprint 4's local synthetic RFID flow is implemented and the browser check confir
 
 Pose worker shutdown now waits for asynchronous model initialization to settle, closes any late-created model before acknowledging disposal, and ignores stale startup/inference messages. Deterministic regression tests cover initialization/disposal races, initialization failure, repeated disposal, post-disposal messages, and rapid tracking cancellation/retry. The sustained performance benchmark remains pending.
 
-Sprint 5 implementation is in progress and has not passed the user's final live acceptance walkthrough. See the [Sprint 5 section](docs/ROADMAP.md#sprint-5--complete-customer-fitting-and-shopping-journey) for scope and remaining gates.
+Sprint 5 is complete and the user confirmed the full live fitting and shopping journey works. Sprint 6 retailer/B2B foundations are next. The roadmap schedules the first 3D try-on MVP for Sprint 7, 3D quality and optimization for Sprint 8, and pilot readiness for Sprint 9. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Limitations and roadmap
 
