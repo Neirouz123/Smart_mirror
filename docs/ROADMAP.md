@@ -46,11 +46,12 @@ Sprint length is a planning assumption (roughly 1–2 weeks for a solo developer
 **GitHub:** [Issue #5](https://github.com/Neirouz123/Smart_mirror/issues/5)
 
 ## Sprint 5 — Complete customer fitting and shopping journey
-**Status: IMPLEMENTATION IN PROGRESS; final user walkthrough pending.** The application now starts idle, creates an in-memory session, scopes outfit/cart/assistance state to that session, exposes a local staff-visible assistance event feed, offers deterministic catalog recommendations, and ends/reset sessions with an inactivity warning. Frontend validation passed (100 tests, typecheck, production build); backend validation passed (12 tests, Ruff). The full live customer journey still needs acceptance review. Issue #6 remains open.
+**Status: COMPLETE; user-confirmed manual acceptance passed.** Session lifecycle, outfit replacement, variant selection, session cart, assistance request/cancel/resolve, deterministic complementary recommendations, inactivity timeout, and cleanup are implemented. The user completed the end-to-end live walkthrough successfully. Frontend typecheck, tests, production build, backend pytest, and Ruff passed in CI. Issue #6 is closed.
 **Goal:** coherent end-to-end retail experience.
 **Milestones:** M5.1 start/end sessions; M5.2 outfit selection/replacement; M5.3 size/color/variant selection; M5.4 session cart; M5.5 request assistance; M5.6 catalog-driven complementary suggestions; M5.7 idle timeout/reset.
 **Acceptance:** customer can start/use/end without developer tools; RFID and touchscreen share session state; cart totals consistent; assistance creates staff-visible demo event; reset clears transient state; recommendations are explainable catalog rules.
 **GitHub:** [Issue #6](https://github.com/Neirouz123/Smart_mirror/issues/6)
+
 
 ## Sprint 6 — Retailer dashboard and B2B foundations
 **Goal:** retailer configures and understands a pilot mirror.
@@ -58,14 +59,27 @@ Sprint length is a planning assumption (roughly 1–2 weeks for a solo developer
 **Acceptance:** retailer manages catalog; store users only access authorized data; mirror credentials revocable; analytics minimize personal data; tenant isolation tested.
 **GitHub:** [Issue #7](https://github.com/Neirouz123/Smart_mirror/issues/7)
 
-## Sprint 7 — Pilot readiness, privacy, reliability and hardware
-**Goal:** prepare sponsor-backed in-store pilot.
-**Milestones:** M7.1 physical RFID reader adapter; M7.2 camera/display/two-way mirror evaluation and calibration; M7.3 structured logs/health/recovery; M7.4 privacy/consent/retention/deletion; M7.5 long-session/network/device-loss tests; M7.6 repeatable install/update; M7.7 retailer acceptance and pilot feedback.
-**Acceptance:** hardware selected against sponsor budget and compatibility; device/backend recovery safe; no video recording by default; repeatable deployment; pilot metrics agreed with retailer.
+## Sprint 7 — 3D virtual try-on MVP
+**Goal:** add the first browser-based 3D garment preview while preserving the existing 2D renderer as a fallback.
+**Milestones:** M7.1 evaluate a lightweight browser renderer (Three.js candidate; benchmark before committing); M7.2 define a licensed, optimized GLB/GLTF garment asset contract; M7.3 load one local 3D garment; M7.4 align it to the existing pose/body coordinate representation; M7.5 support basic transform, garment switching, tracking-loss handling, and cleanup; M7.6 implement explicit fallback to 2D for unsupported assets or renderer/performance failure.
+**Acceptance:** one licensed local 3D garment follows the tracked torso during basic movement; tracking loss/recovery is safe; camera/pose are not restarted; 2D fallback remains reliable; performance, frame time, asset size, and memory behavior are measured on the target 8 GB integrated-graphics laptop. No cloth physics, exact fit, or validated sizing claims in this sprint.
+**GitHub:** [Issue #9](https://github.com/Neirouz123/Smart_mirror/issues/9)
+
+## Sprint 8 — 3D fitting quality, garment behavior and optimization
+**Goal:** improve alignment, visual quality, and runtime performance after the 3D MVP is proven.
+**Milestones:** M8.1 alignment/calibration across supported camera distances and viewports; M8.2 evaluate body-shape/measurement inputs and document uncertainty; M8.3 investigate depth ordering/occlusion where a reliable performant signal exists; M8.4 evaluate lightweight garment deformation (cloth physics remains optional and benchmark-gated); M8.5 improve lighting/materials/shadows; M8.6 optimize assets, textures, draw calls, loading, and renderer lifecycle; M8.7 add repeatable visual and performance validation.
+**Acceptance:** alignment is repeatable in documented conditions; occlusion/deformation is enabled only when measured quality and performance justify it; 3D remains responsive on target hardware; 2D fallback and all existing camera/pose/RFID/session flows remain intact; limitations are explicit and no exact-fit claims are made without real-garment validation.
+**GitHub:** [Issue #10](https://github.com/Neirouz123/Smart_mirror/issues/10)
+
+## Sprint 9 — Pilot readiness, privacy, reliability and hardware
+**Goal:** prepare a sponsor-backed in-store pilot after retailer foundations and 3D work are stable.
+**Milestones:** M9.1 physical RFID reader adapter; M9.2 camera/display/two-way-mirror evaluation and calibration; M9.3 structured logs, health monitoring, and recovery; M9.4 privacy notice, consent, retention, and deletion; M9.5 long-session/network/device-disconnect tests; M9.6 authenticated staff access and secure device onboarding/revocation; M9.7 repeatable store installation/update; M9.8 retailer acceptance and pilot feedback.
+**Acceptance:** hardware selected against sponsor budget and measured compatibility; physical reader tested through the existing adapter contract; recovery is safe; no video recording by default; staff/device endpoints protected before network exposure; deployment repeatable; retailer pilot metrics agreed; 3D performance and limitations documented on actual pilot hardware.
 **GitHub:** [Issue #8](https://github.com/Neirouz123/Smart_mirror/issues/8)
 
+
 ## Stretch backlog
-3D assets/cloth simulation; multi-person and multi-camera; validated sizing; advanced AI recommendations; POS/ERP/inventory integrations; cloud fleet management; A/B testing and conversion attribution; accessibility, localization, and retailer branding.
+Advanced cloth simulation (only if hardware budget permits); multi-person and multi-camera; validated sizing against real garments and fit studies; advanced AI recommendations; POS/ERP/inventory integrations; cloud fleet management; A/B testing and conversion attribution; accessibility, localization, and retailer branding.
 
 ## Definition of Done
 1. Acceptance criteria demonstrated.
